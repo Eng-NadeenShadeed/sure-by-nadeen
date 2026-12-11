@@ -20,6 +20,20 @@ class ZakatReview::MetalQuoteTest < ActiveSupport::TestCase
     assert_nil quote["fx_date"]
   end
 
+  test "flags a missing source for a manual price and retains the other automatic price" do
+    stub_request(:get, ZakatReview::MetalQuote::FEED_URL).to_return(body: @feed.to_json)
+    date = Date.current
+    automatic = ZakatReview::MetalQuote.international(currency: "USD", date: date)
+    answers = { "gold_price" => "120", "gold_purity" => "24", "quote_source" => " \t", "quote_date" => date.iso8601,
+      "quote_confirmed" => "1", "quote_market" => "international", "quote_currency" => "USD", "quote_unit" => "g" }
+
+    result = ZakatReview::MetalQuote.apply(answers, quote: automatic, market: "international", currency: "USD", date: date)
+
+    assert_equal "quote_source_missing", result["quote_issue"]
+    assert_nil result["gold_price"]
+    assert_equal({ "silver" => "1.0" }, result.dig("metal_quote", "prices"))
+  end
+
   test "uses a recent stored currency rate and keeps its date" do
     stub_request(:get, ZakatReview::MetalQuote::FEED_URL).to_return(body: @feed.to_json)
     ExchangeRate.create!(from_currency: "USD", to_currency: "JOD", date: Date.current - 1, rate: "0.71")

@@ -312,6 +312,27 @@ class ZakatReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#zakat-comparison-heading", count: 0
   end
 
+  test "directs a missing manual price source to the price fields" do
+    ZakatReview::MetalQuote.stubs(:international).returns(nil)
+    @params[:review].merge!(market: "international", quote_market: "international", quote_source: " \t")
+
+    %i[en ar].each do |locale|
+      post zakat_reviews_path(locale: locale), params: @params.merge(preview: "1")
+
+      assert_response :success
+      message = I18n.t("zakat.issues.quote_source_missing", locale: locale)
+      assert_select "[data-zakat-wizard-target='analysis'] li", text: /#{Regexp.escape(message)}/ do
+        assert_select "button[data-step='date']", text: I18n.t("zakat.journey.check", locale: locale)
+      end
+      assert_select "details[data-zakat-quotes-target='manual'][open] input[name='review[gold_price]'][value='100']"
+      assert_select "#zakat-estimate-heading", count: 0
+    end
+
+    @params[:review][:quote_source] = "Dated dealer receipt"
+    analyze
+    assert_select "section[aria-labelledby=zakat-estimate-heading] p bdi", text: /225 USD/
+  end
+
   test "refuses access to a stored review after its account is no longer visible" do
     analyze
     post zakat_reviews_path, params: @params

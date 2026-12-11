@@ -42,6 +42,7 @@
       },
       "issues": {
         "quote_market": "Select the market where the metals should be valued.",
+        "quote_source_missing": "Enter a source for the manual price, such as the dealer’s name or a link to the quote.",
         "local_quote_inputs": "Check the manually entered quote’s market, date, currency, amount, purity, and confirmation.",
         "quote_exchange": "A dated exchange rate is missing for the manually entered quote currency."
       }

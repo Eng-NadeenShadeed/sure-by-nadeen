@@ -31,7 +31,7 @@ involved: [Discord](https://discord.gg/36ZGBsxYEK) • [Website](https://sure.am
 
 ## Hackathon round two
 
-I fixed a crash that prevented a complete Zakat estimate from appearing before it was saved. When a dated ledger entry changes after saving, the comparison now labels the updated estimate as provisional and puts the review button beside the saved and updated figures. I added regression coverage for previewing and saving an estimate and reopening a review after a backdated expense.
+I fixed a crash that prevented a complete Zakat estimate from appearing before it was saved. When a dated ledger entry changes after saving, the comparison now labels the updated estimate as provisional and puts the review button beside the saved and updated figures. Manual pricing now identifies a missing price source and takes the user back to the price fields. I added regression coverage for previewing and saving an estimate, reopening a review after a backdated expense, and correcting a missing price source.
 
 ## Backstory
 

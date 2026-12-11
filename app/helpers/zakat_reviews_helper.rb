@@ -29,7 +29,9 @@ module ZakatReviewsHelper
     end
 
     case key
-    when :quote, :gold_quote, :silver_quote, :date then "date"
+    when :quote, :gold_quote, :silver_quote, :date, :quote_market,
+         :local_quote_inputs, :quote_source_missing, :quote_exchange
+      "date"
     when :empty then "assets"
     when :attestation, :hawl_fifo then "review"
     else "evidence"

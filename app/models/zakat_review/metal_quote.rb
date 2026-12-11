@@ -87,11 +87,17 @@ class ZakatReview::MetalQuote
 
       records = (quote&.fetch("records") || {}).dup
       rates = {}
+      source = answers["quote_source"].to_s.strip
       PURE.each_key do |metal|
         next if answers["#{metal}_price"].blank?
 
         records.delete(metal)
-        row = manual_record(answers, market, metal, date)
+        if source.blank?
+          result["quote_issue"] = "quote_source_missing"
+          next
+        end
+
+        row = manual_record(answers, market, metal, date, source: source)
         converted = convert(row, currency, date, rates) if row
         if converted
           records[metal] = converted
@@ -199,16 +205,15 @@ class ZakatReview::MetalQuote
           "metals" => records.keys }
       end
 
-      def manual_record(answers, market, metal, date)
+      def manual_record(answers, market, metal, date, source:)
         return unless answers["quote_date"] == date.iso8601 && answers["quote_confirmed"] == "1" &&
           answers["quote_market"] == market
 
-        source = answers["quote_source"].to_s.strip
         unit = answers["quote_unit"]
         currency = answers["quote_currency"]
         purity = decimal(answers["#{metal}_purity"])
         amount = decimal(answers["#{metal}_price"])
-        return unless source.present? && source.length <= 200 && UNITS.key?(unit) && valid_currency?(currency) &&
+        return unless source.length <= 200 && UNITS.key?(unit) && valid_currency?(currency) &&
           purity && purity <= PURE.fetch(metal) && amount
         return if purity != PURE.fetch(metal) && answers["quote_normalized"] != "1"
 
