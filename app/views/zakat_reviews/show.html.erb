@@ -1,3 +1,4 @@
+<% reassessment_path = new_zakat_review_path(from: @review.id, locale: locale_from_param) unless Current.user.guest? %>
 <%= render "workspace" %>
 <section class="mx-auto w-full min-w-0 max-w-screen-2xl space-y-5 pb-10" data-controller="zakat-reveal">
   <header class="flex flex-wrap items-end justify-between gap-4">
@@ -24,7 +25,7 @@
     <%= render DS::Alert.new(title: t("zakat.result_unavailable"), variant: :warning) %>
   <% end %>
   <%= render "review_issues", report: @report if @report.issues.any? %>
-  <%= render "comparison", report: @report if @changed %>
+  <%= render "comparison", report: @report, reassessment_path: reassessment_path if @changed %>
   <%= render "breakdown", report: @report if @report.complete? && !@draft %>
   <%= render "coverage", report: @report %>
   <% if @report.hawl %>
@@ -62,8 +63,7 @@
   <% end %>
 
   <%= render "method" %>
-  <% unless Current.user.guest? %>
-    <%= render DS::Link.new(text: t("zakat.reassess"), href: new_zakat_review_path(from: @review.id, locale: locale_from_param),
-      variant: @changed ? :primary : :outline) %>
+  <% if reassessment_path && !@changed %>
+    <%= render DS::Link.new(text: t("zakat.reassess"), href: reassessment_path, variant: :outline) %>
   <% end %>
 </section>

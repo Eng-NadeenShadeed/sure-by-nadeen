@@ -1,8 +1,13 @@
-<%# locals: (report:) %>
+<%# locals: (report:, reassessment_path:) %>
 <% rows = zakat_comparison_rows(report) %>
 <% currency = report.review.currency %>
 <%= render DS::Card.new(id: "zakat-comparison", class: "min-w-0 scroll-mt-24 gap-4", aria: { labelledby: "zakat-comparison-heading" }) do %>
-  <%= render "section_heading", title: t("zakat.comparison.title"), id: "zakat-comparison-heading", icon_name: "history" %>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <%= render "section_heading", title: t("zakat.comparison.title"), id: "zakat-comparison-heading", icon_name: "history" %>
+    <% if reassessment_path %>
+      <%= render DS::Link.new(text: t("zakat.comparison.review_updated"), href: reassessment_path, variant: :primary) %>
+    <% end %>
+  </div>
 
   <%= render DS::Table.new(rows: rows, inset: true, label: t("zakat.comparison.title"),
       class: "max-sm:[&_th]:px-2 max-sm:[&_td]:px-2 max-sm:[&_th]:whitespace-normal",

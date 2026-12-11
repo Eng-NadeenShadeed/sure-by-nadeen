@@ -37,6 +37,19 @@ class ZakatReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
   end
 
+  test "renders a complete preview before a snapshot is saved" do
+    User.any_instance.stubs(:accessible_accounts).returns(Account.where(id: @account.id))
+
+    analyze
+
+    assert_select "#zakat-estimate-heading", text: I18n.t("zakat.hawl.estimate")
+    assert_select "section[aria-labelledby=zakat-estimate-heading] p bdi", text: /225 USD/
+
+    assert_difference("ZakatReview.count") { post zakat_reviews_path, params: @params }
+    follow_redirect!
+    assert_select "#zakat-estimate-heading", text: I18n.t("zakat.total")
+  end
+
   test "saves a dated review, then reports a correction without changing the saved total" do
     get new_zakat_review_path
     assert_response :success
@@ -72,12 +85,28 @@ class ZakatReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_select "h2#zakat-comparison-heading", text: I18n.t("zakat.comparison.title")
     assert_select "section[aria-labelledby=zakat-comparison-heading] table tbody tr", count: 3
     assert_select "section[aria-labelledby=zakat-comparison-heading] td bdi", text: /8,300/
+    assert_select "#zakat-comparison tbody tr:last-child td", text: "225 USD"
+    assert_select "#zakat-comparison tbody tr:last-child td", text: "0 USD"
+    assert_select "#zakat-comparison a[href=?]", new_zakat_review_path(from: review.id), text: I18n.t("zakat.comparison.review_updated")
+    assert_select "#zakat-comparison th", text: I18n.t("zakat.comparison.after")
     assert_equal 225, review.reload.snapshot.fetch("total").to_d
     assert_equal 9000, review.snapshot.dig("cash_summary", "cash").to_d
+
+    get zakat_review_path(review, locale: :ar)
+    assert_select "html[dir=rtl]"
+    assert_select "#zakat-comparison th", text: I18n.t("zakat.comparison.after", locale: :ar)
+    assert_select "#zakat-comparison a[href=?]", new_zakat_review_path(from: review.id, locale: :ar), text: I18n.t("zakat.comparison.review_updated", locale: :ar)
 
     review.update!(snapshot: review.snapshot.except("cash_summary"))
     get zakat_review_path(review)
     assert_select "section[aria-labelledby=zakat-comparison-heading] td", text: I18n.t("zakat.comparison.not_saved"), count: 2
+
+    @balance.update!(start_cash_balance: 8250, balance: 8250)
+    get zakat_review_path(review)
+    assert_response :success
+    assert_select "#zakat-comparison tbody tr:last-child td", text: "225 USD"
+    assert_select "#zakat-comparison tbody tr:last-child td", text: I18n.t("zakat.comparison.unavailable")
+    assert_select "#zakat-comparison a[href=?]", new_zakat_review_path(from: review.id)
   end
 
   test "lists only accessible records through the assessment date with their native values" do

@@ -3,7 +3,7 @@
 <% amounts = report.cash_summary %>
 <% label = if changed
   "zakat.provisional"
-elsif report.scoped? || !report.complete? || report.review.snapshot["scoped"]
+elsif report.scoped? || !report.complete? || report.review.snapshot&.dig("scoped")
   "zakat.coverage.subtotal"
 else
   preview ? "zakat.hawl.estimate" : "zakat.total"

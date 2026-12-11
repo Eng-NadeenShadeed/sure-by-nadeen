@@ -148,7 +148,8 @@
         "title": "What changed?",
         "measure": "Amount",
         "before": "Saved",
-        "after": "Updated",
+        "after": "Updated (provisional)",
+        "review_updated": "Review updated estimate",
         "not_saved": "Not saved",
         "unavailable": "Unavailable"
       },
