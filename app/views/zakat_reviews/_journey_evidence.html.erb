@@ -1,5 +1,4 @@
 <%# locals: (form:, currency:) %>
-<% local_pricing = @market != ZakatReview::MetalQuote::INTERNATIONAL %>
 <%= render "journey_step", key: "evidence", title: t("zakat.journey.evidence.title"), phase: t("zakat.journey.evidence.phase"),
   icon_name: "file-search", hint: t("zakat.journey.evidence.hint"), optional: true do %>
   <% if (transfers = @report&.hawl&.transfer_review_entries).present? %>
@@ -18,17 +17,13 @@
       </ul>
     <% end %>
   <% end %>
-  <% if local_pricing %>
-    <p class="text-sm text-secondary"><%= t("zakat.local_prices.historical_help") %></p>
-    <div class="grid gap-3 sm:grid-cols-2">
-      <%= form.select :historical_market, country_options,
-        { selected: @answers["historical_market"] || @market, include_blank: true, label: t("zakat.local_prices.historical_market") } %>
-      <%= form.select :historical_currency, zakat_quote_currencies,
-        { selected: @answers["historical_currency"] || currency, label: t("zakat.local_prices.historical_currency") } %>
-    </div>
-  <% else %>
-    <p class="text-sm text-secondary"><%= t("zakat.prices.international_history", currency: currency) %></p>
-  <% end %>
+  <p class="text-sm text-secondary"><%= t("zakat.local_prices.historical_help") %></p>
+  <div class="grid gap-3 sm:grid-cols-2">
+    <%= form.select :historical_market, country_options,
+      { selected: @answers["historical_market"] || @market, include_blank: true, label: t("zakat.local_prices.historical_market") } %>
+    <%= form.select :historical_currency, zakat_quote_currencies,
+      { selected: @answers["historical_currency"] || currency, label: t("zakat.local_prices.historical_currency") } %>
+  </div>
   <%= form.text_field :historical_source, label: t("zakat.hawl.historical_source"), value: @answers["historical_source"], maxlength: 200 %>
   <div class="grid gap-3 sm:grid-cols-3">
     <%= form.number_field :historical_ceiling, label: t("zakat.hawl.historical_ceiling"), value: @answers["historical_ceiling"],
@@ -46,10 +41,8 @@
         title: t("zakat.journey.dated_assets"), date_limit: @date.prev_day, minimum: "0" %>
     </div>
   <% end %>
-  <% if local_pricing %>
-    <%= render "journey_checkbox", form: form, field: :historical_local_confirmed, checked: @answers["historical_local_confirmed"] == "1",
-      label: t("zakat.local_prices.historical_confirmed") %>
-  <% end %>
+  <%= render "journey_checkbox", form: form, field: :historical_local_confirmed, checked: @answers["historical_local_confirmed"] == "1",
+    label: t("zakat.local_prices.historical_confirmed") %>
   <% %w[cash_pool_complete calendar_confirmed].each do |field| %>
     <%= render "journey_checkbox", form: form, field: field, checked: @answers[field] == "1", label: t("zakat.hawl.#{field}"),
       options: { data: { zakat_date_confirmation: true } } %>

@@ -183,6 +183,10 @@
       "silver_price": "Fine silver per gram (%{currency})",
       "prices": {
         "international": "Prices used in the estimate",
+        "quote_types": {
+          "international": "International price in the report currency",
+          "manual": "Manually entered price"
+        },
         "international_unavailable": "No automatic price is available for this date. You can enter a dated price if you have one.",
         "manual_override": "Enter the price per gram of pure metal in %{currency} for the assessment date. Leave any price you want Sure to look up blank.",
         "international_history": "Sure uses available dated gold prices for the hawl review. Add records here only if dates or prices are missing, in %{currency}.",
@@ -230,7 +234,7 @@
         "brokerage_hawl": "Enter the portion of your cash share in %{account} without a completed hawl, or enter zero if there was none.",
         "purpose": "Choose a supported purpose or review the treatment of %{account}.",
         "quote": "Enter the source of the dated metal quote.",
-        "gold_quote": "No gold price was available for the assessment date. Refresh the price or enter a dated price.",
+        "gold_quote": "No gold price was available for the assessment date. Refresh the price or enter a local dealer’s buying price for that day.",
         "silver_quote": "A silver price is required when you include silver. Refresh today’s prices or enter the dealer’s buying price for your assessment date.",
         "sync": "Balances for %{account} are updating or the last update failed. Reopen the report after sync.",
         "balance": "Check the closing balance for %{account} on this date.",

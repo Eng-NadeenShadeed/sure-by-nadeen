@@ -13,29 +13,29 @@ class ZakatReviewsController < ApplicationController
   def new
     @date = Date.current
     @answers = {}
-    @market = params[:market].to_s.presence || ZakatReview::MetalQuote::INTERNATIONAL
     owner_reviews = ZakatReview.where(user: Current.user)
     prior = if params[:from].present?
       owner_reviews.find(params[:from]).tap { |review| review.authorized_accounts(Current.user) }
     else
       owner_reviews.where(method_version: [ ZakatReview::METHOD, ZakatReview::LOCAL_PRICE_METHOD, ZakatReview::COVERAGE_METHOD ]).order(created_at: :desc).first
     end
+    copied_market = prior.answers["market"] if params[:from].present? && prior&.local_pricing?
+    @market = valid_market(params[:market].presence || copied_market || Current.family.country)
     reuse_evidence(prior, same_date: params[:from].present?) if prior
   end
 
   def metal_quotes
     @date = Date.iso8601(params[:date].presence&.to_s || Date.current.iso8601)
-    @market = params[:market].to_s.presence || ZakatReview::MetalQuote::INTERNATIONAL
-    currency = Current.family.currency
-    if international_market?
-      @quote = ZakatReview::MetalQuote.international(currency: currency, date: @date)
-      return render layout: false
-    end
+    return head :bad_request if @date.future?
 
-    @local = ZakatReview::MetalQuote.current(market: @market, date: @date, currency: currency)
-    @quote = @local.quote
-    if @date == Date.current && ZakatReview::MetalQuote.valid_market?(@market) && @quote&.dig("records", "gold").nil?
-      @indicative = ZakatReview::MetalQuote.benchmark(currency: "USD")
+    @market = valid_market(params[:market])
+    currency = Current.family.currency
+    if @market.present?
+      @local = ZakatReview::MetalQuote.current(market: @market, date: @date, currency: currency)
+      @quote = @local.quote
+    end
+    if @quote&.dig("records", "gold").nil?
+      @indicative = ZakatReview::MetalQuote.international(currency: currency, date: @date)
     end
     render layout: false
   rescue Date::Error
@@ -76,16 +76,14 @@ class ZakatReviewsController < ApplicationController
 
     raise Date::Error if @date.future?
     currency = Current.family.currency
-    @market = @answers["market"].presence || ZakatReview::MetalQuote::INTERNATIONAL
-    @metal_quote_token = params.dig(:review, :metal_quote)
-    @metal_quote = ZakatReview::MetalQuote.verify(@metal_quote_token, market: @market, currency: currency, date: @date)
-    if international_market? && !@metal_quote
-      @metal_quote = ZakatReview::MetalQuote.international(currency: currency, date: @date)
-      @metal_quote_token = ZakatReview::MetalQuote.sign(@metal_quote) if @metal_quote
+    @market = valid_market(@answers["market"])
+    if @market.present?
+      @metal_quote_token = params.dig(:review, :metal_quote)
+      @metal_quote = ZakatReview::MetalQuote.verify(@metal_quote_token, market: @market, currency: currency, date: @date)
     end
     answers = ZakatReview::MetalQuote.apply(@answers, quote: @metal_quote, market: @market, currency: currency, date: @date)
     review = ZakatReview.new(user: Current.user, assessment_date: @date, currency: currency,
-      method_version: (international_market? ? ZakatReview::METHOD : ZakatReview::LOCAL_PRICE_METHOD), answers: answers)
+      method_version: ZakatReview::LOCAL_PRICE_METHOD, answers: answers)
     preview = params[:preview] == "1"
     save_evidence = params[:save_evidence] == "1"
     consistent_read do
@@ -111,7 +109,7 @@ class ZakatReviewsController < ApplicationController
   rescue Date::Error, ActionController::ParameterMissing
     @answers ||= {}
     @date = Date.current if @date.nil? || @date.future?
-    @market ||= @answers["market"].presence || ZakatReview::MetalQuote::INTERNATIONAL
+    @market ||= valid_market(@answers["market"])
     flash.now[:alert] = t("zakat.issues.date")
     render :new, formats: :html, status: :unprocessable_entity
   end
@@ -127,8 +125,8 @@ class ZakatReviewsController < ApplicationController
       @dated_assets ||= ZakatReview::DatedAssets.new(accounts: @accounts, date: @date).rows
     end
 
-    def international_market?
-      @market == ZakatReview::MetalQuote::INTERNATIONAL
+    def valid_market(market)
+      ZakatReview::MetalQuote.valid_market?(market) ? market : ""
     end
 
     def consistent_read(&block)

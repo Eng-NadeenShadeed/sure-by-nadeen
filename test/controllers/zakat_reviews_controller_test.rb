@@ -264,27 +264,51 @@ class ZakatReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_select "h2", text: I18n.t("zakat.provisional"), count: 0
     assert_equal [ "JO", "USD", BigDecimal("240") ], [ review.reload.answers["market"], review.currency, review.snapshot["total"].to_d ]
     get new_zakat_review_path
-    assert_select "input[name='review[market]'][value='international']"
+    assert_select "input[name='review[market]'][value='PS']"
+    get new_zakat_review_path(from: review.id)
+    assert_select "input[name='review[market]'][value='JO']"
     assert_requested :get, ZakatReview::MetalQuote::Jordan::PAGE, times: 1
   end
 
-  test "shows an indicative quote for a manual market without permitting a verified save" do
-    stub_request(:get, ZakatReview::MetalQuote::FEED_URL).to_return(body: {
-      unit: "USD per troy ounce", updated: Time.current.iso8601,
-      metals: [ { symbol: "XAU", bid: 3110.34768 }, { symbol: "XAG", bid: 31.1034768 } ]
-    }.to_json)
-    get metal_quotes_zakat_reviews_path(market: "PS")
-    assert_response :success
-    assert_includes response.body, I18n.t("zakat.local_prices.indicative")
-    assert_select "input[name='review[metal_quote]']", count: 0
+  test "shows a dated international reference without allowing it to set the nisab" do
+    @user.family.update!(currency: "USD", country: "PS")
+    ExchangeRate.create!(from_currency: "XAU", to_currency: "USD", date: @date, rate: "3421.382448")
+    ExchangeRate.create!(from_currency: "XAG", to_currency: "USD", date: @date, rate: "31.1034768")
 
-    @params[:review] = { market: "PS", confirmed: "1", metal_quote: "invalid" }
+    %i[en ar].each do |locale|
+      get metal_quotes_zakat_reviews_path(market: "PS", date: @date.iso8601, locale: locale)
+      assert_response :success
+      assert_select "[data-zakat-international-prices] h2", text: I18n.t("zakat.local_prices.indicative", locale: locale)
+      assert_select "[data-zakat-international-prices] dd bdi", text: "110 USD"
+      assert_select "input[name='review[metal_quote]']", count: 0
+    end
+
+    quote = ZakatReview::MetalQuote.international(currency: "USD", date: @date)
+    @params[:review][:metal_quote] = ZakatReview::MetalQuote.sign(quote)
+    manual_price = @params[:review].delete(:gold_price)
+    post zakat_reviews_path, params: @params.merge(preview: "1")
+    assert_response :success
+    assert_select "#zakat-estimate-heading", count: 0
+    assert_includes response.body, I18n.t("zakat.issues.gold_quote")
     assert_no_difference("ZakatReview.count") { post zakat_reviews_path, params: @params }
     assert_response :unprocessable_entity
-    assert_includes response.body, I18n.t("zakat.issues.gold_quote")
+
+    @params[:review][:gold_price] = manual_price
+    @params[:review][:quote_date] = (@date - 1).iso8601
+    assert_no_difference("ZakatReview.count") { post zakat_reviews_path, params: @params }
+    assert_response :unprocessable_entity
+    assert_includes response.body, I18n.t("zakat.issues.local_quote_inputs")
+
+    @params[:review][:quote_date] = @date.iso8601
+    analyze
+    assert_select "section[aria-labelledby=zakat-estimate-heading] p bdi", text: /225 USD/
+    assert_difference("ZakatReview.count") { post zakat_reviews_path, params: @params }
+    saved = ZakatReview.find_by!(user: @user)
+    assert_equal "manual", saved.answers.dig("metal_quote", "records", "gold", "type")
+    assert_equal 225, saved.snapshot.fetch("total").to_d
   end
 
-  test "uses the signed international prices for a new estimate without manual pricing" do
+  test "retains previously saved international estimates and requires a market for a new review" do
     travel_to @date.in_time_zone.noon
     @user.family.update!(currency: "USD")
     stub_request(:get, ZakatReview::MetalQuote::FEED_URL).to_return(body: {
@@ -293,28 +317,33 @@ class ZakatReviewsControllerTest < ActionDispatch::IntegrationTest
     }.to_json)
     ExchangeRate.insert_all((@opening...@date).map { |day| { from_currency: "XAU", to_currency: "USD", date: day, rate: "3110.34768" } })
 
-    get new_zakat_review_path(locale: :ar)
-    assert_select "input[name='review[market]'][value='international']"
-    assert_select "#market_trigger", count: 0
-    get metal_quotes_zakat_reviews_path(locale: :ar, date: @date.iso8601)
-    assert_response :success
-    assert_select "[data-zakat-international-prices] dd bdi", text: "100 USD"
-    token = css_select("input[name='review[metal_quote]']").first["value"]
-
-    @params[:review] = { confirmed: "1", metal_quote: token }
-    analyze
-    assert_difference("ZakatReview.count", 1) { post zakat_reviews_path, params: @params }
-    saved = ZakatReview.find_by!(user: @user)
-    assert_equal ZakatReview::METHOD, saved.method_version
+    market = ZakatReview::MetalQuote::INTERNATIONAL
+    quote = ZakatReview::MetalQuote.international(currency: "USD", date: @date)
+    answers = ZakatReview::MetalQuote.apply({ "confirmed" => "1", "accounts" => @params[:accounts].deep_stringify_keys },
+      quote: quote, market: market, currency: "USD", date: @date)
+    saved = ZakatReview.new(user: @user, assessment_date: @date, currency: "USD", method_version: ZakatReview::METHOD, answers: answers)
+    report = ZakatReview::Report.new(saved, @user)
+    assert report.complete?, report.issues.inspect
+    saved.update!(snapshot: report.snapshot)
     assert_equal 225, saved.snapshot.fetch("total").to_d
-    assert_equal [ "international", "wholesale_bid", "Standard Bullion" ], saved.answers.dig("metal_quote", "records", "gold").values_at("type", "basis", "source")
     get zakat_review_path(saved)
     assert_select "#zakat-comparison-heading", count: 0
+    assert_select "[data-zakat-international-prices] dd", text: /#{I18n.t('zakat.prices.quote_types.international')}/
+    assert_select "section[aria-labelledby=zakat-estimate-heading] p bdi", text: /225 USD/
+
+    get new_zakat_review_path(from: saved.id)
+    assert_select "#market_trigger"
+    assert_select "input[name='review[metal_quote]']", count: 0
+
+    @params[:review] = { market: market, confirmed: "1", metal_quote: ZakatReview::MetalQuote.sign(quote) }
+    assert_no_difference("ZakatReview.count") { post zakat_reviews_path, params: @params }
+    assert_response :unprocessable_entity
+    assert_includes response.body, I18n.t("zakat.issues.quote_market")
+    assert_equal 225, saved.reload.snapshot.fetch("total").to_d
   end
 
   test "directs a missing manual price source to the price fields" do
-    ZakatReview::MetalQuote.stubs(:international).returns(nil)
-    @params[:review].merge!(market: "international", quote_market: "international", quote_source: " \t")
+    @params[:review][:quote_source] = " \t"
 
     %i[en ar].each do |locale|
       post zakat_reviews_path(locale: locale), params: @params.merge(preview: "1")
@@ -331,6 +360,23 @@ class ZakatReviewsControllerTest < ActionDispatch::IntegrationTest
     @params[:review][:quote_source] = "Dated dealer receipt"
     analyze
     assert_select "section[aria-labelledby=zakat-estimate-heading] p bdi", text: /225 USD/
+  end
+
+  test "saves the selected accounts as a draft while a local gold quote is missing" do
+    @params[:review].delete(:gold_price)
+
+    assert_difference("ZakatReview.count") do
+      post zakat_reviews_path, params: @params.merge(save_evidence: "1")
+    end
+
+    draft = ZakatReview.find_by!(user: @user)
+    assert_equal true, draft.snapshot.fetch("draft")
+    assert_nil draft.snapshot.fetch("total")
+    assert_nil draft.answers["metal_quote"]
+    assert_equal [ @account.id ], draft.account_ids
+    follow_redirect!
+    assert_response :success
+    assert_select "#zakat-estimate-heading", count: 0
   end
 
   test "refuses access to a stored review after its account is no longer visible" do

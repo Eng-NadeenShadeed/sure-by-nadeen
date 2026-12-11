@@ -25,14 +25,24 @@ export default class extends Controller {
   }
 
   marketChanged() {
-    this.manualMarketTarget.value = this.marketTarget.value;
-    for (const field of ["gold_price", "silver_price", "quote_source"]) {
-      const input = this.manualTarget.querySelector(
-        `[name="review[${field}]"]`,
-      );
-      if (input) input.value = "";
+    const previousMarket = this.manualMarketTarget.value;
+    const market = this.marketTarget.value;
+    this.manualMarketTarget.value = market;
+    for (const input of this.manualValueTargets) input.value = "";
+    const historicalMarket = this.element.querySelector(
+      '[name="review[historical_market]"]',
+    );
+    const historicalConfirmation = this.element.querySelector(
+      'input[type="checkbox"][name="review[historical_local_confirmed]"]',
+    );
+    if (
+      !historicalConfirmation.checked &&
+      historicalMarket.value === previousMarket
+    ) {
+      historicalMarket.value = market;
     }
-    const currency = this.marketCurrenciesValue[this.marketTarget.value];
+    historicalConfirmation.checked = false;
+    const currency = this.marketCurrenciesValue[market];
     if (currency) {
       this.manualTarget.querySelector('[name="review[quote_currency]"]').value =
         currency;
@@ -44,7 +54,7 @@ export default class extends Controller {
   load() {
     const market = this.marketTarget.value;
     const date = this.dateTarget.value;
-    this.frameTarget.hidden = !market || !date;
+    this.frameTarget.hidden = !date;
     this.frameTarget
       .querySelector('input[name="review[metal_quote]"]')
       ?.remove();

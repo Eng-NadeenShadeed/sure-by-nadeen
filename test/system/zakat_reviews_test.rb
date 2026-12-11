@@ -6,7 +6,7 @@ class ZakatReviewsTest < ApplicationSystemTestCase
     user = users(:family_admin)
     user.update!(locale: "en", preferences: user.preferences.to_h.merge("preview_features_enabled" => true))
     user.mark_release_seen!(Sure.version.to_release_tag)
-    user.family.update!(currency: "USD")
+    user.family.update!(currency: "USD", country: "US")
     date = Date.new(2024, 6, 1)
     opening = Date.new(2023, 5, 1)
     account = user.family.accounts.create!(name: "Hawl savings", owner: user, currency: "USD", balance: 15_000,
@@ -31,8 +31,19 @@ class ZakatReviewsTest < ApplicationSystemTestCase
     assert_current_path new_zakat_review_path, wait: 45
     find("input[name=assessment_date]").set(date)
     assert_selector "[data-zakat-international-prices] bdi", text: "100 USD"
-    assert_no_selector "#market_trigger"
-    assert_no_selector "input[name='review[gold_price]']"
+    assert_selector "#market_trigger"
+    assert_selector "[data-zakat-international-prices] h2", text: I18n.t("zakat.local_prices.indicative", locale: :en)
+    assert_no_selector "input[name='review[metal_quote]']", visible: :all
+    find("#market_trigger").click
+    find("[role=option][data-value=PS]").click
+    assert_selector "turbo-frame#zakat_metal_prices[src*='market=PS']"
+    find("#market_trigger").click
+    find("[role=option][data-value=US]").click
+    assert_selector "turbo-frame#zakat_metal_prices[src*='market=US']"
+    find("details[data-zakat-quotes-target=manual] summary").click
+    fill_in "review_gold_price", with: "100"
+    fill_in "review_quote_source", with: "Dealer quote on June 1"
+    find("label[for=review_quote_confirmed]", text: I18n.t("zakat.local_prices.quote_confirmed", locale: :en)).click
     click_button I18n.t("zakat.journey.next", locale: :en)
     within "section[data-step=assets] [data-zakat-records-date='#{date.iso8601}']" do
       assert_no_text "Later savings"
@@ -44,6 +55,13 @@ class ZakatReviewsTest < ApplicationSystemTestCase
       find("button[aria-haspopup=listbox]").click
       find("[role=option][data-value=cash]").click
     end
+    click_button I18n.t("zakat.journey.next", locale: :en)
+    click_button I18n.t("zakat.journey.evidence.title", locale: :en)
+    fill_in "review_historical_source", with: "Dated dealer price series"
+    fill_in "review_historical_ceiling", with: "100"
+    find("#review_historical_start").set(opening)
+    find("#review_historical_end").set(date)
+    find("label", text: I18n.t("zakat.local_prices.historical_confirmed", locale: :en)).click
     click_button I18n.t("zakat.journey.next", locale: :en)
     click_button I18n.t("zakat.journey.review.analyze", locale: :en)
 
@@ -71,6 +89,8 @@ class ZakatReviewsTest < ApplicationSystemTestCase
     assert_current_path zakat_reviews_path, wait: 45
     visit new_zakat_review_path(locale: :ar)
     find("input[name=assessment_date]").set(date)
+    assert_selector "[data-zakat-international-prices] h2", text: I18n.t("zakat.local_prices.indicative", locale: :ar)
+    assert evaluate_script("document.querySelector('[data-zakat-international-prices]').scrollWidth <= document.querySelector('[data-zakat-international-prices]').clientWidth")
     click_button I18n.t("zakat.journey.next", locale: :ar)
     assert_selector "html[dir=rtl]"
     within "section[data-step=assets] [data-zakat-records-date='#{date.iso8601}']" do
