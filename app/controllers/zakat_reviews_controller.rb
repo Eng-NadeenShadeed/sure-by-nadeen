@@ -8,6 +8,10 @@ class ZakatReviewsController < ApplicationController
 
   def index
     @reviews = ZakatReview.where(user: Current.user).order(created_at: :desc).limit(50)
+    accessible_account_ids = Current.user.accessible_accounts.historical.ids.to_set
+    @visible_estimate_ids = @reviews.filter_map do |review|
+      review.id if !review.draft? && review.account_ids.all? { |id| accessible_account_ids.include?(id) }
+    end.to_set
   end
 
   def new

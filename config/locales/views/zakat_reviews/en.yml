@@ -130,6 +130,10 @@
       "result_title": "Zakat result",
       "result_unavailable": "Estimate unavailable",
       "saved_reviews": "Saved estimates",
+      "saved_estimate": "Saved estimate",
+      "next_hawl_due": "Next Hawl date",
+      "check_status": "Check status",
+      "unavailable_value": "—",
       "saved_on": "Saved on",
       "workspace": {
         "title": "Zakat estimate",

@@ -130,6 +130,10 @@
       "result_title": "نتيجة الزكاة",
       "result_unavailable": "التقدير غير متاح",
       "saved_reviews": "التقديرات المحفوظة",
+      "saved_estimate": "التقدير المحفوظ",
+      "next_hawl_due": "موعد اكتمال الحَول التالي",
+      "check_status": "حالة الفحص",
+      "unavailable_value": "—",
       "saved_on": "تاريخ الحفظ",
       "workspace": {
         "title": "تقدير الزكاة",

@@ -463,7 +463,17 @@ class ZakatReviewsControllerTest < ActionDispatch::IntegrationTest
     analyze
     post zakat_reviews_path, params: @params
     review = ZakatReview.find_by!(user: @user)
+    due_on = @date + 30.days
+    review.update!(next_hawl_due_on: due_on)
+    get zakat_reviews_path
+    assert_select "main dd bdi", text: "225 USD"
+    assert_select "main dd time[datetime=?]", due_on.iso8601
+
     User.any_instance.stubs(:accessible_accounts).returns(Account.none)
+    get zakat_reviews_path
+    assert_response :success
+    assert_select "main dd bdi", text: "225 USD", count: 0
+    assert_select "main dd time[datetime=?]", due_on.iso8601, count: 0
     get zakat_review_path(review)
     assert_response :not_found
     get new_zakat_review_path(from: review.id)
@@ -540,6 +550,28 @@ class ZakatReviewsControllerTest < ActionDispatch::IntegrationTest
     User.any_instance.stubs(:accessible_accounts).returns(Account.none)
     get zakat_review_path(draft)
     assert_response :not_found
+  end
+
+  test "lists a saved zero and Hawl date while leaving missing and draft values blank" do
+    due_on = @date + 30.days
+    [ { "total" => "0" }, {}, { "draft" => true, "total" => "999" } ].each_with_index do |snapshot, index|
+      ZakatReview.create!(user: @user, assessment_date: @date, currency: "USD", method_version: ZakatReview::LOCAL_PRICE_METHOD,
+        answers: {}, snapshot: snapshot, next_hawl_due_on: (due_on unless index == 1), created_at: Time.current - index.days)
+    end
+
+    %i[en ar].each do |locale|
+      get zakat_reviews_path(locale: locale)
+
+      assert_response :success
+      assert_select "ul[aria-label=?]", I18n.t("zakat.saved_reviews", locale: locale) do
+        assert_select "li:first-child dt", text: I18n.t("zakat.saved_estimate", locale: locale)
+        assert_select "li:first-child dt", text: I18n.t("zakat.next_hawl_due", locale: locale)
+        assert_select "li:first-child dd bdi", text: "0 USD"
+        assert_select "li:first-child dd time[datetime=?]", due_on.iso8601
+        assert_select "li:nth-child(2) dd", text: I18n.t("zakat.unavailable_value", locale: locale), count: 3
+        assert_select "li:nth-child(3) dd", text: I18n.t("zakat.unavailable_value", locale: locale), count: 3
+      end
+    end
   end
 
   private
