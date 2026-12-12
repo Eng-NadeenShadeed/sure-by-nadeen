@@ -13,6 +13,7 @@ class Zakat::RefreshJob < ApplicationJob
 
   def self.enqueue_for_account(account)
     ActiveRecord.after_all_transactions_commit do
+      # Scope the JSONB filter to family users so the user_id index can narrow the candidates.
       reviews = ZakatReview.saved_estimates.where(user: account.family.users).including_account(account.id).includes(:user)
       enqueued_users = Set.new
       reviews.find_each do |review|
