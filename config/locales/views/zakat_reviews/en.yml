@@ -43,7 +43,10 @@
         "record_date": "Date",
         "record_amount": "Amount",
         "add_record": "Add or update date",
-        "records_count": "%{total} dates entered",
+        "metal_disposals": "Metal sales and disposals",
+        "disposal_weight": "Gross weight in the selected unit",
+        "add_disposal": "Add disposal",
+        "records_count": "%{total} records entered",
         "edit_records": "View or edit %{title}",
         "history": {
           "title": "Review account activity",

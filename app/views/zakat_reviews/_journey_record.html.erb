@@ -1,33 +1,42 @@
-<%# locals: (form:, field:, title:, date_limit:, minimum:, value:) %>
+<%# locals: (form:, field:, title:, date_limit:, minimum:, value:, show_title: true, allow_same_date: false, amount_label: nil, raw_label: nil, max_length: 64000) %>
 <div class="min-w-0 space-y-3 rounded-lg bg-surface-inset p-3"
-     data-controller="zakat-record" data-zakat-record-count-value="<%= t("zakat.journey.records_count", total: "__total__") %>">
+     data-controller="zakat-record" data-zakat-record-count-value="<%= t("zakat.journey.records_count", total: "__total__") %>"
+     data-zakat-record-allow-same-date-value="<%= allow_same_date %>">
   <div class="space-y-3" hidden data-zakat-record-target="tools" data-action="keydown.enter->zakat-record#add:prevent">
-    <h3 class="text-sm font-semibold"><%= title %></h3>
+    <% if show_title %><h3 class="text-sm font-semibold"><%= title %></h3><% end %>
     <div class="grid min-w-0 gap-2 sm:grid-cols-2">
       <label class="min-w-0 space-y-1 text-sm">
         <span class="block text-secondary"><%= t("zakat.journey.record_date") %></span>
         <%= tag.input type: "date", max: date_limit.iso8601, min: "1900-01-01",
           class: "w-full min-w-0 rounded-lg border border-primary bg-container text-sm text-primary focus-ring",
-          data: { zakat_record_target: "date", zakat_reference_date: "true" } %>
+          data: { zakat_record_target: "date", zakat_reference_date: (true unless allow_same_date) } %>
       </label>
       <label class="min-w-0 space-y-1 text-sm">
-        <span class="block text-secondary"><%= t("zakat.journey.record_amount") %></span>
+        <span class="block text-secondary"><%= amount_label || t("zakat.journey.record_amount") %></span>
         <%= tag.input type: "number", min: minimum, step: "any",
           class: "w-full min-w-0 rounded-lg border border-primary bg-container text-sm text-primary focus-ring",
           data: { zakat_record_target: "amount" } %>
       </label>
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <%= render DS::Button.new(text: t("zakat.journey.add_record"), variant: :outline, size: :sm, icon: "plus",
+      <%= render DS::Button.new(text: t(allow_same_date ? "zakat.journey.add_disposal" : "zakat.journey.add_record"), variant: :outline, size: :sm, icon: "plus",
         data: { action: "zakat-record#add" }) %>
       <span class="text-xs text-secondary" role="status" data-zakat-record-target="count"></span>
     </div>
+    <ul class="divide-y divide-primary text-sm" data-zakat-record-target="list"></ul>
+    <template data-zakat-record-target="row">
+      <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+        <bdi class="min-w-0 wrap-anywhere privacy-sensitive" data-record-label></bdi>
+        <%= render DS::Button.new(text: t("zakat.journey.history.remove"), variant: :ghost, size: :sm,
+          data: { action: "zakat-record#remove" }) %>
+      </li>
+    </template>
   </div>
   <%= render DS::Disclosure.new(variant: :inline) do |disclosure| %>
     <% disclosure.with_summary_content do %>
       <span class="text-sm text-secondary underline"><%= t("zakat.journey.edit_records", title: title) %></span>
     <% end %>
-    <%= form.text_area field, label: t("zakat.hawl.#{field}"), value: value, rows: 3, dir: "ltr", maxlength: 64000,
+    <%= form.text_area field, label: raw_label || t("zakat.hawl.#{field}"), value: value, rows: 3, dir: "ltr", maxlength: max_length,
       data: { zakat_record_target: "input", action: "input->zakat-record#refresh" } %>
   <% end %>
 </div>

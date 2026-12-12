@@ -74,6 +74,19 @@ class ZakatReviewsTest < ApplicationSystemTestCase
     find("#review_historical_start").set(opening)
     find("#review_historical_end").set(date)
     find("label", text: I18n.t("zakat.local_prices.historical_confirmed", locale: :en)).click
+    find("section[data-step=evidence] details:has([data-controller=zakat-record]) > summary").click
+    within "section[data-step=evidence] [data-controller=zakat-record]", match: :first do
+      record_date = date - 5.days
+      [ 90, 100 ].each do |price|
+        find("[data-zakat-record-target=date]").set(record_date)
+        find("[data-zakat-record-target=amount]").set(price)
+        click_button I18n.t("zakat.journey.add_record", locale: :en)
+      end
+      raw_records = find("textarea[data-zakat-record-target=input]", visible: :all)
+      assert_equal "#{record_date}, 100", raw_records.value
+      click_button I18n.t("zakat.journey.history.remove", locale: :en)
+      assert_equal "", raw_records.value
+    end
     click_button I18n.t("zakat.journey.next", locale: :en)
     click_button I18n.t("zakat.journey.review.analyze", locale: :en)
 
@@ -126,6 +139,21 @@ class ZakatReviewsTest < ApplicationSystemTestCase
     assert_selector "section[data-step='account-#{account.id}']"
     click_button I18n.t("zakat.journey.next", locale: :ar)
     assert_selector "section[data-step=metals]"
+    assert_no_selector "section[data-step=metals] [data-zakat-record-target=date]"
+    find("section[data-step=metals] details[data-metal-disposals] > summary").click
+    within "section[data-step=metals] [data-controller=zakat-record]" do
+      [ [ date, 4 ], [ date, 6 ], [ date.next_day, 8 ] ].each do |sold_on, weight|
+        find("[data-zakat-record-target=date]").set(sold_on)
+        find("[data-zakat-record-target=amount]").set(weight)
+        click_button I18n.t("zakat.journey.add_disposal", locale: :ar)
+      end
+      raw_disposals = find("textarea[data-zakat-record-target=input]", visible: :all)
+      assert_equal "#{date}, 4\n#{date}, 6\n#{date.next_day}, 8", raw_disposals.value
+      within "[data-zakat-record-target=list] li:first-child" do
+        click_button I18n.t("zakat.journey.history.remove", locale: :ar)
+      end
+      assert_equal "#{date}, 6\n#{date.next_day}, 8", raw_disposals.value
+    end
     click_button I18n.t("zakat.journey.next", locale: :ar)
     assert_no_selector "details[data-zakat-wizard-target=cashEvidence]"
     assert_button I18n.t("zakat.journey.evidence.title", locale: :ar)

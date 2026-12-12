@@ -43,7 +43,10 @@
         "record_date": "التاريخ",
         "record_amount": "المبلغ",
         "add_record": "أضف التاريخ أو حدّثه",
-        "records_count": "عدد التواريخ المدخلة %{total}",
+        "metal_disposals": "بيع المعادن والتصرّف بها",
+        "disposal_weight": "الوزن الإجمالي بالوحدة المختارة",
+        "add_disposal": "أضف تصرّفًا",
+        "records_count": "عدد السجلات المدخلة %{total}",
         "edit_records": "عرض أو تعديل %{title}",
         "history": {
           "title": "راجع حركات الحساب",
