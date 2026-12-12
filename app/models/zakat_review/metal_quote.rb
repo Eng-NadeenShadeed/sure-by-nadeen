@@ -235,7 +235,7 @@ class ZakatReview::MetalQuote
         ExchangeRate.insert_all(rows.map do |row|
           { from_currency: SYMBOLS.fetch(row.fetch("metal")), to_currency: "USD", rate: row.fetch("amount"), date: date }
         end, unique_by: :index_exchange_rates_on_base_converted_date_unique)
-        Observation.store(rows.map { |row| row.merge("quoted_at" => date.in_time_zone.iso8601) })
+        Observation.store(rows)
         true
       end
 

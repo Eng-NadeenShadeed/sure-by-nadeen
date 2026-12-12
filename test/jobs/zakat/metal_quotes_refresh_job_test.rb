@@ -67,6 +67,7 @@ class Zakat::MetalQuotesRefreshJobTest < ActiveJob::TestCase
     quote = ZakatReview::MetalQuote.international(currency: "USD", date: Date.current)
     assert_equal "100.0", quote.dig("prices", "gold")
     assert_equal "Frankfurter (XAU)", quote.dig("records", "gold", "source")
+    assert_nil quote.dig("records", "gold", "quoted_at")
     assert_requested :get, %r{/rate/XAU/USD}, times: 1
   end
 
