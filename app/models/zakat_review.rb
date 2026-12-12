@@ -6,6 +6,13 @@ class ZakatReview < ApplicationRecord
   COVERAGE_METHOD = "jo-shafii-3"
   LOCAL_PRICE_METHOD = "jo-shafii-4"
   METHOD = "jo-shafii-5"
+  METHOD_CAPABILITIES = {
+    LEGACY_METHOD => %i[legacy_calculation],
+    CASH_METHOD => [],
+    COVERAGE_METHOD => %i[expanded],
+    LOCAL_PRICE_METHOD => %i[expanded recorded_pricing local_pricing],
+    METHOD => %i[expanded recorded_pricing international_pricing]
+  }.transform_values(&:freeze).freeze
   ACCOUNT_TREATMENTS = {
     "Depository" => %w[cash rent].freeze,
     "Investment" => %w[cash].freeze,
@@ -42,6 +49,7 @@ class ZakatReview < ApplicationRecord
   validate { errors.add(:assessment_date, :invalid) if assessment_date && assessment_date.future? }
 
   scope :saved_estimates, -> { where("snapshot -> 'draft' IS DISTINCT FROM 'true'::jsonb") }
+  scope :with_expanded_coverage, -> { where(method_version: METHOD_CAPABILITIES.select { |_, capabilities| capabilities.include?(:expanded) }.keys) }
   scope :including_account, ->(id) do
     where("answers @> :accounts OR answers @> :metals",
       accounts: { accounts: { id => {} } }.to_json,
@@ -77,15 +85,23 @@ class ZakatReview < ApplicationRecord
   end
 
   def expanded?
-    method_version == COVERAGE_METHOD || recorded_pricing?
+    supports?(:expanded)
   end
 
   def local_pricing?
-    method_version == LOCAL_PRICE_METHOD
+    supports?(:local_pricing)
   end
 
   def recorded_pricing?
-    method_version == METHOD || local_pricing?
+    supports?(:recorded_pricing)
+  end
+
+  def international_pricing?
+    supports?(:international_pricing)
+  end
+
+  def legacy_calculation?
+    supports?(:legacy_calculation)
   end
 
   def account_ids
@@ -100,4 +116,9 @@ class ZakatReview < ApplicationRecord
     raise ActiveRecord::RecordNotFound unless accounts.map(&:id).sort == account_ids.sort
     accounts
   end
+
+  private
+    def supports?(capability)
+      METHOD_CAPABILITIES[method_version]&.include?(capability) || false
+    end
 end

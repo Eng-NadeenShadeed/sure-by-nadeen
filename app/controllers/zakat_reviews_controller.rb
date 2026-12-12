@@ -17,7 +17,7 @@ class ZakatReviewsController < ApplicationController
     prior = if params[:from].present?
       owner_reviews.find(params[:from]).tap { |review| review.authorized_accounts(Current.user) }
     else
-      owner_reviews.where(method_version: [ ZakatReview::METHOD, ZakatReview::LOCAL_PRICE_METHOD, ZakatReview::COVERAGE_METHOD ]).order(created_at: :desc).first
+      owner_reviews.with_expanded_coverage.order(created_at: :desc).first
     end
     copied_market = prior.answers["market"] if params[:from].present? && prior&.local_pricing?
     @market = valid_market(params[:market].presence || copied_market || Current.family.country)

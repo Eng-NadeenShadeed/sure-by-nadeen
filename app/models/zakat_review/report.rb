@@ -177,7 +177,7 @@ class ZakatReview::Report
 
     def canonical_international_revision?
       # PostgreSQL can reorder keys in quote records when persisting them as JSONB.
-      review.method_version == ZakatReview::METHOD &&
+      review.international_pricing? &&
         (review.new_record? || review.snapshot["revision_version"] == INTERNATIONAL_REVISION_VERSION)
     end
 
@@ -190,7 +190,7 @@ class ZakatReview::Report
     end
 
     def legacy?
-      review.method_version == ZakatReview::LEGACY_METHOD
+      review.legacy_calculation?
     end
 
     def analyze_cash(accounts, gold_price)
