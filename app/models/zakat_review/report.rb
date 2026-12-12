@@ -7,7 +7,7 @@ class ZakatReview::Report
 
   def self.international_preview(review, viewer, quote:, reference_rates:)
     indicative_review = review.dup
-    indicative_review.method_version = ZakatReview::METHOD
+    indicative_review.method_version = ZakatReview::INTERNATIONAL_PRICE_METHOD
     # Local historical price evidence may use a different currency or price basis.
     answers = review.answers.except("quote_issue", "metal_quote", "gold_price", "silver_price",
       "historical_prices", "historical_ceiling", "historical_start", "historical_end", "historical_fx")
@@ -68,20 +68,7 @@ class ZakatReview::Report
     issue(:attestation) unless preview || @answers["confirmed"] == "1"
     @calculation = ZakatReview::Calculation.new(values: @values, gold_price: gold_price, silver_weight: silver_weight)
     add_due_to_rows if metal_lots
-    # Include balance history in the confirmation. Equal closing balances can conceal a past dip.
-    history = Balance.where(account_id: accounts.map(&:id), date: (review.assessment_date - 355)..review.assessment_date)
-      .order(:account_id, :date, :currency).pluck(:account_id, :date, :currency, :end_balance, :end_cash_balance)
-    # Investment accounts contribute their cash history. Share prices cannot change that history.
-    investment_ids = accounts.select(&:investment?).map(&:id).to_set
-    history.map! do |account_id, date, currency, total, cash|
-      reviewed_holdings = review.expanded? && @answers.dig("accounts", account_id, "holdings_treatment") == "trade"
-      [ account_id, date, currency, investment_ids.include?(account_id) && !reviewed_holdings ? nil : total, cash ]
-    end
-    inputs = [ rows.map { |row| row.except(:name) }, history ]
-    inputs << [ hawl&.revision, canonical_answers ] unless legacy?
-    inputs << metal_lots.rows if metal_lots
-    inputs << historical_fx if review.local_pricing?
-    @revision = Digest::SHA256.hexdigest(inputs.to_json)
+    @revision = revision_for(accounts)
   rescue InvalidAmount
     issue(:numbers)
   rescue ZakatReview::HawlEvidence::Invalid
@@ -166,6 +153,23 @@ class ZakatReview::Report
   end
 
   private
+    def revision_for(accounts)
+      # Equal closing balances can conceal a past dip.
+      history = Balance.where(account_id: accounts.map(&:id), date: (review.assessment_date - 355)..review.assessment_date)
+        .order(:account_id, :date, :currency).pluck(:account_id, :date, :currency, :end_balance, :end_cash_balance)
+      # Investment accounts contribute their cash history. Share prices cannot change that history.
+      investment_ids = accounts.select(&:investment?).map(&:id).to_set
+      history.map! do |account_id, date, currency, total, cash|
+        reviewed_holdings = review.expanded? && @answers.dig("accounts", account_id, "holdings_treatment") == "trade"
+        [ account_id, date, currency, investment_ids.include?(account_id) && !reviewed_holdings ? nil : total, cash ]
+      end
+      inputs = [ rows.map { |row| row.except(:name) }, history ]
+      inputs << [ hawl&.revision, canonical_answers ] unless legacy?
+      inputs << metal_lots.rows if metal_lots
+      inputs << historical_fx if review.local_pricing?
+      Digest::SHA256.hexdigest(inputs.to_json)
+    end
+
     def canonical_answers
       inputs = @answers.except("confirmed", "fifo_confirmed", "accounts", "historical_fx").sort
       if review.local_pricing? || canonical_international_revision?

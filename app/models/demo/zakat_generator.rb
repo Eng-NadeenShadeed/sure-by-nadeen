@@ -102,13 +102,13 @@ class Demo::ZakatGenerator
       quote = ZakatReview::MetalQuote.international(currency: @currency, date: date)
       answers = ZakatReview::MetalQuote.apply({ "accounts" => selections, "confirmed" => "1" },
         quote: quote, market: market, currency: @currency, date: date)
-      review = ZakatReview.new(user: user, assessment_date: date, currency: @currency, method_version: ZakatReview::METHOD, answers: answers)
+      review = ZakatReview.new(user: user, assessment_date: date, currency: @currency, method_version: ZakatReview::INTERNATIONAL_PRICE_METHOD, answers: answers)
       report = ZakatReview::Report.new(review, user)
       unless report.complete? && report.calculation.total == data.fetch("total")
         raise "Demo report for #{date} did not match the expected total of #{data.fetch("total")} #{@currency}"
       end
 
-      existing = ZakatReview.where(user: user, assessment_date: date, currency: @currency, method_version: ZakatReview::METHOD)
+      existing = ZakatReview.where(user: user, assessment_date: date, currency: @currency, method_version: ZakatReview::INTERNATIONAL_PRICE_METHOD)
         .find { |candidate| candidate.snapshot["revision"] == report.revision }
       return existing if existing
 

@@ -13,13 +13,13 @@ class Account::SyncerTest < ActiveSupport::TestCase
     account = accounts(:depository)
     owner = account.owner
     member = users(:family_member)
-    ZakatReview.create!(user: owner, assessment_date: Date.current, currency: "USD", method_version: ZakatReview::METHOD,
+    ZakatReview.create!(user: owner, assessment_date: Date.current, currency: "USD", method_version: ZakatReview::INTERNATIONAL_PRICE_METHOD,
       answers: { "accounts" => { account.id => { "kind" => "cash" } } }, snapshot: { "revision" => "saved" })
-    ZakatReview.create!(user: member, assessment_date: Date.current, currency: "USD", method_version: ZakatReview::METHOD,
+    ZakatReview.create!(user: member, assessment_date: Date.current, currency: "USD", method_version: ZakatReview::INTERNATIONAL_PRICE_METHOD,
       answers: { "metal_lots" => [ { "account_id" => account.id } ] }, snapshot: { "revision" => "shared" })
-    ZakatReview.create!(user: users(:empty), assessment_date: Date.current, currency: "USD", method_version: ZakatReview::METHOD,
+    ZakatReview.create!(user: users(:empty), assessment_date: Date.current, currency: "USD", method_version: ZakatReview::INTERNATIONAL_PRICE_METHOD,
       answers: { "accounts" => { account.id => { "kind" => "cash" } } }, snapshot: { "revision" => "inaccessible" })
-    ZakatReview.create!(user: owner, assessment_date: Date.current, currency: "USD", method_version: ZakatReview::METHOD,
+    ZakatReview.create!(user: owner, assessment_date: Date.current, currency: "USD", method_version: ZakatReview::INTERNATIONAL_PRICE_METHOD,
       answers: { "accounts" => { accounts(:investment).id => { "kind" => "cash" } } }, snapshot: { "revision" => "unaffected" })
     syncer = Account::Syncer.new(account)
     sync = account.syncs.create!(status: "failed")

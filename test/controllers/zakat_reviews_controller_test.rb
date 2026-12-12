@@ -403,7 +403,7 @@ class ZakatReviewsControllerTest < ActionDispatch::IntegrationTest
     quote = ZakatReview::MetalQuote.international(currency: "USD", date: @date)
     answers = ZakatReview::MetalQuote.apply({ "confirmed" => "1", "accounts" => @params[:accounts].deep_stringify_keys },
       quote: quote, market: market, currency: "USD", date: @date)
-    saved = ZakatReview.new(user: @user, assessment_date: @date, currency: "USD", method_version: ZakatReview::METHOD, answers: answers)
+    saved = ZakatReview.new(user: @user, assessment_date: @date, currency: "USD", method_version: ZakatReview::INTERNATIONAL_PRICE_METHOD, answers: answers)
     report = ZakatReview::Report.new(saved, @user)
     assert report.complete?, report.issues.inspect
     saved.update!(snapshot: report.snapshot)

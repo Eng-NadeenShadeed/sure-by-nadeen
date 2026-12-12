@@ -5,13 +5,13 @@ class ZakatReview < ApplicationRecord
   CASH_METHOD = "jo-shafii-2"
   COVERAGE_METHOD = "jo-shafii-3"
   LOCAL_PRICE_METHOD = "jo-shafii-4"
-  METHOD = "jo-shafii-5"
+  INTERNATIONAL_PRICE_METHOD = "jo-shafii-5"
   METHOD_CAPABILITIES = {
     LEGACY_METHOD => %i[legacy_calculation],
     CASH_METHOD => [],
     COVERAGE_METHOD => %i[expanded],
     LOCAL_PRICE_METHOD => %i[expanded recorded_pricing local_pricing],
-    METHOD => %i[expanded recorded_pricing international_pricing]
+    INTERNATIONAL_PRICE_METHOD => %i[expanded recorded_pricing international_pricing]
   }.transform_values(&:freeze).freeze
   ACCOUNT_TREATMENTS = {
     "Depository" => %w[cash rent].freeze,
