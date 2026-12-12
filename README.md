@@ -31,7 +31,7 @@ involved: [Discord](https://discord.gg/36ZGBsxYEK) • [Website](https://sure.am
 
 ## Hackathon round two
 
-I fixed a crash when previewing a complete Zakat estimate and made the saved and revised amounts easier to distinguish after a backdated edit. New reviews use a dated local dealer’s buying price for the Nisab. International prices appear as a reference, and the review points users to the missing price or source. I added regression coverage for missing and mismatched quotes, dated local prices, and previously saved estimates.
+I fixed a crash when previewing a Zakat estimate and made saved and revised amounts easier to distinguish after a backdated edit. New reviews can show a preliminary amount automatically using international prices and the available balance history. Saved estimates use a dated local dealer’s buying price. I added regression coverage for missing and mismatched quotes, dated local prices, and previously saved estimates.
 
 ## Backstory
 

@@ -40,10 +40,6 @@ class ZakatReviewsTest < ApplicationSystemTestCase
     find("#market_trigger").click
     find("[role=option][data-value=US]").click
     assert_selector "turbo-frame#zakat_metal_prices[src*='market=US']"
-    find("details[data-zakat-quotes-target=manual] summary").click
-    fill_in "review_gold_price", with: "100"
-    fill_in "review_quote_source", with: "Dealer quote on June 1"
-    find("label[for=review_quote_confirmed]", text: I18n.t("zakat.local_prices.quote_confirmed", locale: :en)).click
     click_button I18n.t("zakat.journey.next", locale: :en)
     within "section[data-step=assets] [data-zakat-records-date='#{date.iso8601}']" do
       assert_no_text "Later savings"
@@ -55,6 +51,16 @@ class ZakatReviewsTest < ApplicationSystemTestCase
       find("button[aria-haspopup=listbox]").click
       find("[role=option][data-value=cash]").click
     end
+    click_button I18n.t("zakat.journey.next", locale: :en)
+    click_button I18n.t("zakat.journey.review.analyze", locale: :en)
+    assert_selector "#zakat-indicative-heading", text: I18n.t("zakat.local_prices.indicative_estimate", locale: :en), wait: 45
+    assert_selector "[data-zakat-reference-total] bdi", text: "300 USD"
+
+    find("[data-zakat-wizard-target=recap] button[data-step=date]").click
+    find("details[data-zakat-quotes-target=manual] summary").click
+    fill_in "review_gold_price", with: "100"
+    fill_in "review_quote_source", with: "Dealer quote on June 1"
+    find("label[for=review_quote_confirmed]", text: I18n.t("zakat.local_prices.quote_confirmed", locale: :en)).click
     click_button I18n.t("zakat.journey.next", locale: :en)
     click_button I18n.t("zakat.journey.evidence.title", locale: :en)
     fill_in "review_historical_source", with: "Dated dealer price series"

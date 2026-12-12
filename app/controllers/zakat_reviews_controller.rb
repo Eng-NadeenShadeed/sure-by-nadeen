@@ -86,8 +86,19 @@ class ZakatReviewsController < ApplicationController
       method_version: ZakatReview::LOCAL_PRICE_METHOD, answers: answers)
     preview = params[:preview] == "1"
     save_evidence = params[:save_evidence] == "1"
+    if preview && @market.present? && @answers["gold_price"].blank? && answers["gold_price"].blank?
+      reference = ZakatReview::MetalQuote.international(currency: currency, date: @date)
+      if reference&.dig("records", "gold")
+        @indicative_quote = reference
+        reference_rates = ZakatReview::MetalQuote.international_history(currency: currency, date: @date)
+      end
+    end
     consistent_read do
       @report = ZakatReview::Report.new(review, Current.user, preview: preview || save_evidence)
+      if @indicative_quote
+        @indicative_report = ZakatReview::Report.international_preview(review, Current.user,
+          quote: @indicative_quote, reference_rates: reference_rates)
+      end
       review.answers["historical_fx"] = @report.historical_fx if @report.historical_fx
       @needs_confirmation = !preview && !save_evidence && @report.revision.present? && @report.revision != params[:reviewed_revision]
       if save_evidence && @report.evidence_saveable?

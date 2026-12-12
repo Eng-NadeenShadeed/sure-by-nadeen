@@ -270,7 +270,7 @@ class ZakatReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_requested :get, ZakatReview::MetalQuote::Jordan::PAGE, times: 1
   end
 
-  test "shows a dated international reference without allowing it to set the nisab" do
+  test "shows a dated international reference without allowing a saved estimate" do
     @user.family.update!(currency: "USD", country: "PS")
     ExchangeRate.create!(from_currency: "XAU", to_currency: "USD", date: @date, rate: "3421.382448")
     ExchangeRate.create!(from_currency: "XAG", to_currency: "USD", date: @date, rate: "31.1034768")
@@ -284,11 +284,13 @@ class ZakatReviewsControllerTest < ActionDispatch::IntegrationTest
     end
 
     quote = ZakatReview::MetalQuote.international(currency: "USD", date: @date)
+    ZakatReview::MetalQuote.stubs(:international_history).returns({})
     @params[:review][:metal_quote] = ZakatReview::MetalQuote.sign(quote)
     manual_price = @params[:review].delete(:gold_price)
     post zakat_reviews_path, params: @params.merge(preview: "1")
     assert_response :success
     assert_select "#zakat-estimate-heading", count: 0
+    assert_select "[data-zakat-reference-nisab] bdi", text: "9,350 USD"
     assert_includes response.body, I18n.t("zakat.issues.gold_quote")
     assert_no_difference("ZakatReview.count") { post zakat_reviews_path, params: @params }
     assert_response :unprocessable_entity
@@ -306,6 +308,48 @@ class ZakatReviewsControllerTest < ActionDispatch::IntegrationTest
     saved = ZakatReview.find_by!(user: @user)
     assert_equal "manual", saved.answers.dig("metal_quote", "records", "gold", "type")
     assert_equal 225, saved.snapshot.fetch("total").to_d
+  end
+
+  test "shows a preliminary amount when international pricing and hawl are available" do
+    @user.family.update!(currency: "USD", country: "PS")
+    ExchangeRate.create!(from_currency: "XAU", to_currency: "USD", date: @date, rate: "3110.34768")
+    ExchangeRate.create!(from_currency: "XAG", to_currency: "USD", date: @date, rate: "31.1034768")
+    @params[:review].except!(:gold_price, :historical_ceiling)
+    Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
+    historical_rates = ((@date - 355)...@date).map do |day|
+      Provider::ExchangeRateConcept::Rate.new(date: day, from: "XAU", to: "USD", rate: BigDecimal("3110.34768"))
+    end
+    provider = mock("international gold history provider")
+    Provider::Frankfurter.stubs(:new).returns(provider)
+    provider.expects(:fetch_exchange_rates).with(from: "XAU", to: "USD", start_date: @date - 355, end_date: @date.prev_day)
+      .once.returns(Provider::Response.new(success?: true, data: historical_rates, error: nil))
+
+    %i[en ar].each do |locale|
+      assert_no_difference([ "ZakatReview.count", "ExchangeRate.count" ]) do
+        post zakat_reviews_path(locale: locale), params: @params.merge(preview: "1")
+      end
+      assert_response :success
+      assert_select "#zakat-indicative-heading", text: I18n.t("zakat.local_prices.indicative_estimate", locale: locale)
+      assert_select "[data-zakat-reference-total] bdi", text: /225 USD/
+      assert_select "[data-zakat-reference-nisab] bdi", text: "8,500 USD"
+      assert_select "#zakat-estimate-heading", count: 0
+      assert_select "[data-zakat-wizard-target='save'][data-available='false']"
+    end
+  end
+
+  test "leaves the preliminary amount blank when gold history is unavailable" do
+    @user.family.update!(currency: "USD", country: "PS")
+    ExchangeRate.create!(from_currency: "XAU", to_currency: "USD", date: @date, rate: "3110.34768")
+    ExchangeRate.create!(from_currency: "XAG", to_currency: "USD", date: @date, rate: "31.1034768")
+    @params[:review].delete(:gold_price)
+    ZakatReview::MetalQuote.stubs(:international_history).returns({})
+
+    post zakat_reviews_path, params: @params.merge(preview: "1")
+
+    assert_response :success
+    assert_select "[data-zakat-reference-nisab] bdi", text: "8,500 USD"
+    assert_select "[data-zakat-reference-total]", count: 0
+    assert_includes response.body, I18n.t("zakat.local_prices.indicative_incomplete")
   end
 
   test "retains previously saved international estimates and requires a market for a new review" do

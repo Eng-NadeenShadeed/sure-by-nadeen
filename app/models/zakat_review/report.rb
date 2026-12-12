@@ -5,8 +5,20 @@ class ZakatReview::Report
 
   attr_reader :review, :rows, :issues, :calculation, :revision, :hawl, :metal_lots, :scope_rows, :historical_fx
 
-  def initialize(review, viewer, preview: false)
+  def self.international_preview(review, viewer, quote:, reference_rates:)
+    indicative_review = review.dup
+    indicative_review.method_version = ZakatReview::METHOD
+    # Local historical price evidence may use a different currency or price basis.
+    answers = review.answers.except("quote_issue", "metal_quote", "gold_price", "silver_price",
+      "historical_prices", "historical_ceiling", "historical_start", "historical_end", "historical_fx")
+    indicative_review.answers = ZakatReview::MetalQuote.apply(answers, quote: quote,
+      market: ZakatReview::MetalQuote::INTERNATIONAL, currency: review.currency, date: review.assessment_date)
+    new(indicative_review, viewer, preview: true, reference_rates: reference_rates)
+  end
+
+  def initialize(review, viewer, preview: false, reference_rates: {})
     @review = review
+    @reference_rates = reference_rates
     @answers = review.answers
     @issues = []
     @rows = []
@@ -173,7 +185,7 @@ class ZakatReview::Report
         accounts: accounts.select { |account| savings.key?(account.id) }, shares: savings.transform_values { |row| row[:share] / 100 },
         accessible_ids: @coverage&.accessible_ids || [])
       @hawl = history.analyze(evidence: evidence, gold_price: gold_price, other_value: @values["gold"].first + @values["trade"].first,
-        metal_lots: metal_lots, commercial: commercial_accounts, receipts: @coverage&.commercial_receipts || {})
+        metal_lots: metal_lots, commercial: commercial_accounts, receipts: @coverage&.commercial_receipts || {}, reference_rates: @reference_rates)
       history.sync_issues.each { |name| issue(:sync, name) }
       hawl.issues.each { |key| issue(:"hawl_#{key}") }
       hawl.rows.each do |id, data|

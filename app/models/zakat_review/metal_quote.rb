@@ -65,6 +65,25 @@ class ZakatReview::MetalQuote
       bundle(quotes, INTERNATIONAL, currency, date) if quotes.present?
     end
 
+    def international_history(currency:, date:)
+      period = (date - 355)...date
+      symbol = SYMBOLS.fetch("gold")
+      stored = ExchangeRate.where(from_currency: symbol, to_currency: currency, date: period).where("rate > 0")
+      return {} if stored.count == (period.end - period.begin).to_i
+
+      Rails.cache.fetch([ "zakat", "international_gold_history", currency, date ], expires_in: 10.minutes) do
+        provider = Provider::Frankfurter.new(timeout: 3, max_retries: 0)
+        response = provider.fetch_exchange_rates(from: symbol, to: currency, start_date: period.begin, end_date: date.prev_day)
+        next {} unless response.success?
+
+        response.data.filter_map do |row|
+          next unless row.from == symbol && row.to == currency && period.cover?(row.date) && ExchangeRate.valid_rate?(row.rate)
+
+          [ [ symbol, currency, row.date ], row.rate.to_d ]
+        end.to_h
+      end
+    end
+
     def sign(quote)
       verifier.generate(quote, purpose: :local_metal_quote, expires_in: 30.minutes)
     end

@@ -30,6 +30,19 @@
 
   <% if @report %>
     <div class="space-y-4" data-zakat-wizard-target="analysis">
+      <% if @indicative_quote %>
+        <%= render DS::Card.new(class: "space-y-3", aria: { labelledby: "zakat-indicative-heading" }) do %>
+          <h2 id="zakat-indicative-heading" class="font-semibold text-primary"><%= t("zakat.local_prices.indicative_estimate") %></h2>
+          <% if @indicative_report.complete? %>
+            <p class="text-2xl font-semibold tabular-nums privacy-sensitive" data-zakat-reference-total>
+              <bdi dir="ltr"><%= zakat_money(@indicative_report.calculation.total, @indicative_report.review.currency) %></bdi>
+            </p>
+          <% else %>
+            <p class="text-sm text-secondary"><%= t("zakat.local_prices.indicative_incomplete") %></p>
+          <% end %>
+          <%= render "international_prices", quote: @indicative_quote, reference_only: true %>
+        <% end %>
+      <% end %>
       <% if @report.issues.any? %>
         <%= render DS::Alert.new(title: t("zakat.workspace.needs_review"), variant: :warning) do %>
           <ul class="divide-y divide-subdued">

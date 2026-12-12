@@ -22,4 +22,10 @@
       </div>
     <% end %>
   </dl>
+  <% if reference_only && (nisab = ZakatReview::MetalQuote.gold_nisab(quote)) %>
+    <p class="text-sm" data-zakat-reference-nisab>
+      <%= t("zakat.local_prices.indicative_nisab") %> ·
+      <bdi dir="ltr" class="font-medium tabular-nums privacy-sensitive"><%= zakat_money(nisab, quote.fetch("currency")) %></bdi>
+    </p>
+  <% end %>
 </div>
