@@ -81,6 +81,10 @@ class ZakatReview::MetalQuote
       bundle(quotes, INTERNATIONAL, currency, date) if quotes.present?
     end
 
+    def missing_metals(quote)
+      SYMBOLS.keys - Array(quote&.fetch("metals"))
+    end
+
     def previous(market:, date:, currency: nil, metals: PURE.keys)
       records = metals.filter_map do |metal|
         observations = Observation.where(market: market, metal: metal).where(quoted_at: ..Time.current)
