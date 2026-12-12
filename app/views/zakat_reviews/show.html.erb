@@ -6,7 +6,7 @@
       <div class="flex flex-wrap items-center gap-3">
         <h1 class="text-2xl font-semibold text-primary"><%= t("zakat.result_title") %></h1>
         <%= render DS::Pill.new(
-          label: t("zakat.workspace.saved"), tone: :success, marker: false, icon: "check") unless @changed || @draft %>
+          label: t("zakat.saved_estimate"), tone: :success, marker: false, icon: "check") unless @changed || @draft %>
       </div>
       <p class="flex items-center gap-2 text-sm text-secondary">
         <%= icon "calendar-days", size: "sm" %>
