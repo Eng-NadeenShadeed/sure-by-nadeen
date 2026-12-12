@@ -1,6 +1,16 @@
 class ZakatReview::MetalQuote::Observation < ApplicationRecord
   self.table_name = "zakat_metal_quote_observations"
 
+  def self.fresh_payload?(row, date)
+    row["date"] == date.iso8601 && fresh_timestamp?(Time.iso8601(row.fetch("quoted_at")))
+  rescue ArgumentError, KeyError
+    false
+  end
+
+  def self.fresh_timestamp?(time)
+    time.between?(ZakatReview::MetalQuote::MAX_QUOTE_AGE.ago, Time.current)
+  end
+
   def self.store(rows)
     return if rows.empty?
 

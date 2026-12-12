@@ -23,13 +23,13 @@ class ZakatReview::MetalQuote
       end
 
       rows = Observation.where(market: market, basis: "dealer_buy", quoted_on: date).pluck(:payload)
-      dated = rows.select { |row| fresh_local?(row, date) }
+      dated = rows.select { |row| Observation.fresh_payload?(row, date) }
       if dated.empty? && fallback
         rows += Rails.cache.fetch([ "zakat", "local_gold", market, date.iso8601, "dealer_buy", 1 ], expires_in: 3.minutes) do
           const_get(provider).fetch
         end
         rows = rows.select { |row| row["market"] == market && row["basis"] == "dealer_buy" && PURE.key?(row["metal"]) }
-        dated = rows.select { |row| fresh_local?(row, date) }
+        dated = rows.select { |row| Observation.fresh_payload?(row, date) }
       end
       if dated.empty?
         older = previous(market: market, date: date)
@@ -48,7 +48,7 @@ class ZakatReview::MetalQuote
     def benchmark(currency:)
       date = Date.current
       feed = Rails.cache.fetch([ "zakat", "indicative_metal_bids", date.iso8601 ], expires_in: 3.minutes) { fetch_feed }
-      return unless feed && fresh?(Time.iso8601(feed.fetch("quoted_at")))
+      return unless feed && Observation.fresh_timestamp?(Time.iso8601(feed.fetch("quoted_at")))
 
       rate, fx_date, fx_source = currency_rate("USD", currency, date)
       return unless rate
@@ -70,7 +70,7 @@ class ZakatReview::MetalQuote
       if date == Date.current
         observations = Observation.where(market: INTERNATIONAL, basis: "wholesale_bid", quoted_on: date).pluck(:payload)
         conversions = {}
-        quotes = observations.filter_map { |row| convert(row, currency, date, conversions) if fresh_local?(row, date) }
+        quotes = observations.filter_map { |row| convert(row, currency, date, conversions) if Observation.fresh_payload?(row, date) }
       end
       quotes += stored_international_records(currency, date).reject { |row| quotes.any? { |quote| quote["metal"] == row["metal"] } } unless quotes.size == SYMBOLS.size
       if date == Date.current && quotes.size < SYMBOLS.size
@@ -109,21 +109,10 @@ class ZakatReview::MetalQuote
     end
 
     def refresh_storage
-      date = Date.current
-      PROVIDERS.each do |market, provider|
-        store_from(market) do
-          rows = const_get(provider).fetch.select do |row|
-            row["market"] == market && row["date"] <= date.iso8601 && Time.iso8601(row.fetch("quoted_at")) <= Time.current
-          end
-          Observation.store(rows)
-          rows.any? { |row| fresh_local?(row, date) }
-        end
-      end
-      store_from(SOURCE_NAME) do
-        rows = wholesale_records(fetch_feed)
-        Observation.store(rows)
-        rows.any? { |row| row["date"] == date.iso8601 } || store_dated_spot(date)
-      end
+      StorageRefresh.new(
+        wholesale_quotes: -> { wholesale_records(fetch_feed) },
+        dated_spot_quotes: ->(date) { dated_international_records(SYMBOLS, "USD", date) }
+      ).call
     end
 
     def international_history(currency:, date:)
@@ -218,39 +207,18 @@ class ZakatReview::MetalQuote
         feed = Rails.cache.fetch([ "zakat", "indicative_metal_bids", date.iso8601 ], expires_in: 3.minutes) { fetch_feed }
         rates = {}
         wholesale_records(feed).filter_map do |row|
-          convert(row, currency, date, rates) if fresh_local?(row, date)
+          convert(row, currency, date, rates) if Observation.fresh_payload?(row, date)
         end
       end
 
       def wholesale_records(feed)
-        return [] unless feed && fresh?(Time.iso8601(feed.fetch("quoted_at")))
+        return [] unless feed && Observation.fresh_timestamp?(Time.iso8601(feed.fetch("quoted_at")))
 
         quoted_at = Time.iso8601(feed.fetch("quoted_at"))
         feed.fetch("bids").map do |metal, amount|
           international_record(metal, quoted_at.in_time_zone.to_date, "USD", amount, "wholesale_bid", SOURCE_NAME)
             .merge("unit" => "ozt", "quoted_at" => quoted_at.iso8601, "source_url" => SOURCE_URL)
         end
-      end
-
-      def store_dated_spot(date)
-        rows = dated_international_records(SYMBOLS, "USD", date)
-        return false if rows.empty?
-
-        ExchangeRate.insert_all(rows.map do |row|
-          { from_currency: SYMBOLS.fetch(row.fetch("metal")), to_currency: "USD", rate: row.fetch("amount"), date: date }
-        end, unique_by: :index_exchange_rates_on_base_converted_date_unique)
-        Observation.store(rows)
-        true
-      end
-
-      def store_from(source)
-        return if yield
-
-        DebugLogEntry.capture(category: "zakat", level: "warn", source: name,
-          message: "No new dated metal quote from the provider", metadata: { provider: source })
-      rescue StandardError => error
-        DebugLogEntry.capture(category: "zakat", level: "error", source: name,
-          message: "Could not refresh metal quotes (#{error.class.name})", metadata: { provider: source })
       end
 
       def stored_international_records(currency, date)
@@ -297,11 +265,11 @@ class ZakatReview::MetalQuote
         when [ "manual", "dealer_buy" ]
           !automatic
         when [ "local", "dealer_buy" ]
-          market != INTERNATIONAL && (!automatic || (date == Date.current && fresh_local?(row, date)))
+          market != INTERNATIONAL && (!automatic || (date == Date.current && Observation.fresh_payload?(row, date)))
         when [ "international", "stored_spot" ]
           market == INTERNATIONAL
         when [ "international", "wholesale_bid" ]
-          market == INTERNATIONAL && (!automatic || (date == Date.current && fresh_local?(row, date)))
+          market == INTERNATIONAL && (!automatic || (date == Date.current && Observation.fresh_payload?(row, date)))
         else
           false
         end
@@ -373,12 +341,6 @@ class ZakatReview::MetalQuote
         nil
       end
 
-      def fresh_local?(row, date)
-        row["date"] == date.iso8601 && fresh?(Time.iso8601(row.fetch("quoted_at")))
-      rescue ArgumentError, KeyError
-        false
-      end
-
       def fetch_feed
         client = Faraday.new(ssl: faraday_ssl_options) do |request|
           request.options.open_timeout = 2
@@ -390,7 +352,7 @@ class ZakatReview::MetalQuote
         return unless data.is_a?(Hash) && data["unit"] == "USD per troy ounce" && data["metals"].is_a?(Array)
 
         quoted_at = Time.iso8601(data["updated"].to_s)
-        return unless fresh?(quoted_at)
+        return unless Observation.fresh_timestamp?(quoted_at)
 
         bids = SYMBOLS.transform_values do |symbol|
           entries = data["metals"].select { |entry| entry.is_a?(Hash) && entry["symbol"] == symbol }
@@ -402,10 +364,6 @@ class ZakatReview::MetalQuote
         { "quoted_at" => quoted_at.utc.iso8601, "bids" => bids }
       rescue Faraday::Error, JSON::ParserError, ArgumentError
         nil
-      end
-
-      def fresh?(time)
-        time.between?(MAX_QUOTE_AGE.ago, Time.current)
       end
 
       def currency_rate(from, currency, date)
