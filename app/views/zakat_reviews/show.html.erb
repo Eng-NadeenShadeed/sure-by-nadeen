@@ -13,6 +13,7 @@
         <%= t("zakat.date") %>
         <bdi><%= tag.time l(@review.assessment_date, format: :long), datetime: @review.assessment_date.iso8601 %></bdi>
       </p>
+      <%= render "refresh_status", review: @review %>
     </div>
     <%= render "stage_tracker", stage: (@draft ? 2 : 3) %>
   </header>

@@ -20,7 +20,11 @@ class Account::Syncer
 
   def perform_post_sync
     account.family.auto_match_transfers!(account: account)
-    restate_if_cost_basis_method_changed
+    latest = account.syncs.ordered.first
+    return unless latest&.completed?
+
+    Zakat::RefreshJob.enqueue_for_account(account)
+    restate_if_cost_basis_method_changed(latest)
   end
 
   private
@@ -29,10 +33,7 @@ class Account::Syncer
     # completed, a new sync restates them. Post-sync also runs after a failed
     # sync; that one queues nothing, since each failure would queue another,
     # and the next sync to complete restates the figures.
-    def restate_if_cost_basis_method_changed
-      latest = account.syncs.ordered.first
-      return unless latest&.completed?
-
+    def restate_if_cost_basis_method_changed(latest)
       used = latest.data&.dig("cost_basis_method")
       return if used.nil? || used == Account.where(id: account.id).pick(:cost_basis_method)
 

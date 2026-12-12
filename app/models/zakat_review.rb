@@ -41,6 +41,41 @@ class ZakatReview < ApplicationRecord
   validates :assessment_date, :currency, :method_version, presence: true
   validate { errors.add(:assessment_date, :invalid) if assessment_date && assessment_date.future? }
 
+  scope :saved_estimates, -> { where("snapshot -> 'draft' IS DISTINCT FROM 'true'::jsonb") }
+  scope :including_account, ->(id) do
+    where("answers @> :accounts OR answers @> :metals",
+      accounts: { accounts: { id => {} } }.to_json,
+      metals: { metal_lots: [ { account_id: id } ] }.to_json)
+  end
+
+  def self.consistent_read(&block)
+    options = connection.transaction_open? ? {} : { isolation: :repeatable_read }
+    transaction(**options, &block)
+  end
+
+  def draft?
+    snapshot["draft"] == true
+  end
+
+  def current_report(viewer)
+    self.class.consistent_read { ZakatReview::Report.new(self, viewer, preview: draft?) }
+  end
+
+  def changed_report?(report)
+    !draft? && (!report.complete? || report.revision != snapshot["revision"])
+  end
+
+  def refresh_status!(viewer)
+    checked_at = Time.current
+    report = current_report(viewer)
+    due_on = report.next_hawl_due_on
+    status = changed_report?(report) || (due_on && due_on <= Date.current) ? "needs_review" : "up_to_date"
+
+    self.class.saved_estimates.where(id: id)
+      .where("last_checked_at IS NULL OR last_checked_at < ?", checked_at)
+      .update_all(last_checked_at: checked_at, refresh_status: status, next_hawl_due_on: due_on)
+  end
+
   def expanded?
     method_version == COVERAGE_METHOD || recorded_pricing?
   end

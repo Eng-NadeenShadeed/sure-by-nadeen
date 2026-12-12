@@ -75,8 +75,19 @@ class ZakatReviewsControllerTest < ActionDispatch::IntegrationTest
     get zakat_review_path(review, locale: "ar")
     assert_select "section[aria-labelledby=zakat-estimate-heading] dd bdi", text: "2.5%"
     assert_select "#zakat-breakdown table tbody tr", count: 1
+    saved_snapshot = review.snapshot.deep_dup
+    saved_answers = review.answers.deep_dup
+    Zakat::RefreshJob.perform_now(@user)
+    assert_equal "up_to_date", review.reload.refresh_status
+    get zakat_reviews_path
+    assert_select "[data-zakat-refresh-status]", text: /Up to date/
+
     add_transaction(@date - 1, 700, "Backdated expense")
     @balance.update!(start_cash_balance: 8300, balance: 8300)
+    Zakat::RefreshJob.perform_now(@user)
+    assert_equal "needs_review", review.reload.refresh_status
+    assert_equal saved_snapshot, review.snapshot
+    assert_equal saved_answers, review.answers
     get zakat_review_path(review)
     assert_response :success
     assert_includes response.headers.fetch("Cache-Control"), "no-store"
@@ -94,6 +105,8 @@ class ZakatReviewsControllerTest < ActionDispatch::IntegrationTest
 
     get zakat_review_path(review, locale: :ar)
     assert_select "html[dir=rtl]"
+    assert_select "[data-zakat-refresh-status] bdi time[datetime]"
+    assert_select "[data-zakat-refresh-status]", text: /#{I18n.t("zakat.refresh_status.needs_review", locale: :ar)}/
     assert_select "#zakat-comparison th", text: I18n.t("zakat.comparison.after", locale: :ar)
     assert_select "#zakat-comparison a[href=?]", new_zakat_review_path(from: review.id, locale: :ar), text: I18n.t("zakat.comparison.review_updated", locale: :ar)
 

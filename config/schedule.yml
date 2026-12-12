@@ -110,6 +110,13 @@ generate_insights:
   queue: "scheduled"
   description: "Generates proactive financial insights for families with preview features enabled"
 
+refresh_zakat_reviews:
+  cron: "30 9 * * *" # daily at 9:30 AM UTC
+  class: "Zakat::RefreshJob"
+  active_job: true
+  queue: "scheduled"
+  description: "Checks saved Zakat estimates for changes and known Hawl dates"
+
 sweep_expired_goal_pledges:
   cron: "*/15 * * * *" # every 15 minutes
   class: "SweepExpiredGoalPledgesJob"

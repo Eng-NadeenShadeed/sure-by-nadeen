@@ -9,6 +9,31 @@ class Account::SyncerTest < ActiveSupport::TestCase
     Account::Syncer.new(account).perform_post_sync
   end
 
+  test "only a successful account sync queues users with accessible saved reviews for that account" do
+    account = accounts(:depository)
+    owner = account.owner
+    member = users(:family_member)
+    ZakatReview.create!(user: owner, assessment_date: Date.current, currency: "USD", method_version: ZakatReview::METHOD,
+      answers: { "accounts" => { account.id => { "kind" => "cash" } } }, snapshot: { "revision" => "saved" })
+    ZakatReview.create!(user: member, assessment_date: Date.current, currency: "USD", method_version: ZakatReview::METHOD,
+      answers: { "metal_lots" => [ { "account_id" => account.id } ] }, snapshot: { "revision" => "shared" })
+    ZakatReview.create!(user: users(:empty), assessment_date: Date.current, currency: "USD", method_version: ZakatReview::METHOD,
+      answers: { "accounts" => { account.id => { "kind" => "cash" } } }, snapshot: { "revision" => "inaccessible" })
+    ZakatReview.create!(user: owner, assessment_date: Date.current, currency: "USD", method_version: ZakatReview::METHOD,
+      answers: { "accounts" => { accounts(:investment).id => { "kind" => "cash" } } }, snapshot: { "revision" => "unaffected" })
+    syncer = Account::Syncer.new(account)
+    sync = account.syncs.create!(status: "failed")
+
+    queued_users = []
+    Zakat::RefreshJob.stubs(:enqueue_for).with { |user| queued_users << user }
+    syncer.perform_post_sync
+    assert_empty queued_users
+
+    sync.update!(status: "completed")
+    syncer.perform_post_sync
+    assert_equal [ owner.id, member.id ].sort, queued_users.map(&:id).sort
+  end
+
   test "a cost basis method changed while the sync ran starts another sync once it completes" do
     account = accounts(:investment)
     sync = account.syncs.create!

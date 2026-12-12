@@ -2,6 +2,11 @@
   "ar": {
     "zakat": {
       "title": "الزكاة",
+      "refresh_status": {
+        "last_checked_html": "آخر فحص %{date} · %{status}",
+        "up_to_date": "محدّث",
+        "needs_review": "يحتاج مراجعة التقدير أو الحول"
+      },
       "journey": {
         "progress": "تقدّم المراجعة",
         "stages": {

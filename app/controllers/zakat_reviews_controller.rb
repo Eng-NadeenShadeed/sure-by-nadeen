@@ -93,7 +93,7 @@ class ZakatReviewsController < ApplicationController
         reference_rates = ZakatReview::MetalQuote.international_history(currency: currency, date: @date)
       end
     end
-    consistent_read do
+    ZakatReview.consistent_read do
       @report = ZakatReview::Report.new(review, Current.user, preview: preview || save_evidence)
       if @indicative_quote
         @indicative_report = ZakatReview::Report.international_preview(review, Current.user,
@@ -126,9 +126,9 @@ class ZakatReviewsController < ApplicationController
   end
 
   def show
-    @draft = @review.snapshot["draft"] == true
-    @report = consistent_read { ZakatReview::Report.new(@review, Current.user, preview: @draft) }
-    @changed = !@draft && (!@report.complete? || @report.revision != @review.snapshot["revision"])
+    @draft = @review.draft?
+    @report = @review.current_report(Current.user)
+    @changed = @review.changed_report?(@report)
   end
 
   private
@@ -138,11 +138,6 @@ class ZakatReviewsController < ApplicationController
 
     def valid_market(market)
       ZakatReview::MetalQuote.valid_market?(market) ? market : ""
-    end
-
-    def consistent_read(&block)
-      options = ZakatReview.connection.transaction_open? ? {} : { isolation: :repeatable_read }
-      ZakatReview.transaction(**options, &block)
     end
 
     def load_review

@@ -87,6 +87,10 @@ class ZakatReviewsTest < ApplicationSystemTestCase
     assert_selector "h2", text: I18n.t("zakat.coverage.subtotal", locale: :en), wait: 45
     review = ZakatReview.find_by!(user: user)
     assert_equal 300, review.snapshot.fetch("total").to_d
+    Zakat::RefreshJob.perform_now(user)
+    visit zakat_review_path(review)
+    assert_selector "[data-zakat-refresh-status] time"
+    assert_text I18n.t("zakat.refresh_status.needs_review", locale: :en)
 
     user.update!(locale: "ar")
     page.current_window.resize_to(410, 900)
@@ -95,6 +99,7 @@ class ZakatReviewsTest < ApplicationSystemTestCase
       click_link I18n.t("zakat.title", locale: :ar)
     end
     assert_current_path zakat_reviews_path, wait: 45
+    assert_selector "[data-zakat-refresh-status]", text: I18n.t("zakat.refresh_status.needs_review", locale: :ar)
     visit new_zakat_review_path(locale: :ar)
     find("input[name=assessment_date]").set(date)
     assert_selector "[data-zakat-international-prices] h2", text: I18n.t("zakat.local_prices.indicative", locale: :ar)

@@ -94,6 +94,16 @@ class ZakatReview::Report
     calculation.present? && issues.empty?
   end
 
+  def next_hawl_due_on
+    return unless complete?
+
+    cash_lots = hawl&.rows&.values.to_a.flat_map { |row| row.fetch(:lots) }
+    cash_dates = cash_lots.filter_map { |lot| lot.matures_on if lot.status == :pending && lot.start_on }
+    asset_dates = rows.filter_map { |row| row[:matures_on] if row[:classification] == :pending && row[:start_on] }
+    metal_dates = metal_lots&.rows.to_a.filter_map { |row| row[:matures_on] if row[:status] == :pending && row[:start_on] }
+    (cash_dates + asset_dates + metal_dates).compact.min
+  end
+
   def cash_planning_amount
     return unless calculation && issues == [ [ :hawl_hawl_unknown, nil ] ]
     return if calculation.amounts.except("cash").values.any? { |owned, _| owned.nonzero? }

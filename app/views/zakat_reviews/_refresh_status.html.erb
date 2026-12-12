@@ -1,0 +1,8 @@
+<%# locals: (review:) %>
+<% if review.last_checked_at && review.refresh_status && !review.draft? %>
+  <p class="text-sm text-secondary" data-zakat-refresh-status>
+    <%= t("zakat.refresh_status.last_checked_html",
+      date: tag.bdi(tag.time(l(review.last_checked_at.to_date, format: :long), datetime: review.last_checked_at.iso8601)),
+      status: t("zakat.refresh_status.#{review.refresh_status}")) %>
+  </p>
+<% end %>
