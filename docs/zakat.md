@@ -47,6 +47,8 @@ Each saved estimate includes its inputs, rule version, original balances and tot
 
 ## Limits for this version
 
+The report breaks down one assessment date by type of wealth. A monthly Zakat breakdown is outside the current report.
+
 Unverified crypto, restricted pensions and trusts, long-term holdings without documented underlying zakatable assets, mixed-use and changing-purpose assets, disputed jewellery, and precious metals whose trading treatment cannot be established need review. Crops and livestock require their own data and calculation. A review does not calculate prior-year arrears or infer continuity across unidentified sale receipts, ownership changes, or settlements. [Pensions and payouts](https://aliftaa.jo/QuestionPrint.aspx?QuestionId=3320).
 
 ## Five-minute demo
