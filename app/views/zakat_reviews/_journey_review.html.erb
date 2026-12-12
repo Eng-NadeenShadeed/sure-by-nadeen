@@ -64,7 +64,8 @@
                   <%= render DS::Link.new(text: t("zakat.journey.check"), href: "#review_fifo_confirmed", variant: :ghost, size: :sm) %>
                 <% elsif step != "review" %>
                   <%= render DS::Button.new(text: t("zakat.journey.check"), variant: :ghost, size: :sm,
-                    data: { action: "zakat-wizard#jump", step: step }) %>
+                    data: { action: "zakat-wizard#jump", step: step,
+                      open_manual_price: (true if step == "date" && !key.in?(%i[date quote_market])) }) %>
                 <% end %>
               </li>
             <% end %>
@@ -112,5 +113,9 @@
     <% end %>
   </div>
   <%= render DS::Button.new(text: t("zakat.journey.evidence.title"), variant: :ghost, size: :sm, icon: "file-search",
-    class: "self-start", data: { action: "zakat-wizard#jump", step: "evidence" }) %>
+    class: "self-start", data: { action: "zakat-wizard#jump", step: "evidence", zakat_wizard_target: "evidenceButton" }) %>
+  <%= render DS::Disclosure.new(title: t("zakat.journey.evidence.phase"), hidden: true, data: { zakat_wizard_target: "cashEvidence" }) do %>
+    <%= render DS::Button.new(text: t("zakat.journey.evidence.title"), variant: :ghost, size: :sm, icon: "file-search",
+      data: { action: "zakat-wizard#jump", step: "evidence" }) %>
+  <% end %>
 <% end %>

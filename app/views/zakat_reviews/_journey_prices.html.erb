@@ -17,7 +17,7 @@
 <% end %>
 <%= render DS::Disclosure.new(variant: :inline,
   open: manual_prices_entered,
-  data: { zakat_quotes_target: "manual" }) do |disclosure| %>
+  data: { zakat_quotes_target: "manual", zakat_wizard_target: "manualPrices" }) do |disclosure| %>
   <% disclosure.with_summary_content do %>
     <span class="text-sm text-secondary underline"><%= t("zakat.prices.manual") %></span>
   <% end %>

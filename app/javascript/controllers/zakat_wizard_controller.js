@@ -8,6 +8,9 @@ export default class extends Controller {
     "choice",
     "date",
     "market",
+    "manualPrices",
+    "evidenceButton",
+    "cashEvidence",
     "progress",
     "reviewActions",
     "back",
@@ -60,6 +63,21 @@ export default class extends Controller {
       this.choiceTargets
         .filter((choice) => choice.checked)
         .map((choice) => choice.dataset.choice),
+    );
+  }
+
+  get cashAccountsOnly() {
+    const selected = [...this.selectedKeys];
+    return (
+      selected.length > 0 &&
+      selected.every((key) => {
+        const kind = this.stepsByKey
+          .get(key)
+          ?.querySelector("[data-zakat-kind]");
+        return (
+          kind?.dataset.zakatCashAccount === "true" && kind.value === "cash"
+        );
+      })
     );
   }
 
@@ -166,6 +184,11 @@ export default class extends Controller {
     if (!this.stepsByKey.has(key) || key === this.currentKey) return;
 
     this.returnToReview = key !== "assets";
+    if (
+      currentTarget.dataset.openManualPrice === "true" &&
+      this.cashAccountsOnly
+    )
+      this.manualPricesTarget.open = true;
     this.show(key, { focus: true, direction: -1 });
   }
 
@@ -351,6 +374,9 @@ export default class extends Controller {
           dateStyle: "medium",
         }).format(date);
     this.dateRecapTarget.textContent = label;
+    const cashOnly = this.cashAccountsOnly;
+    this.evidenceButtonTarget.hidden = cashOnly;
+    this.cashEvidenceTarget.hidden = !cashOnly;
     const selected = this.selectedKeys;
     const locale = document.documentElement.lang;
     const shareFormat = new Intl.NumberFormat(locale, {

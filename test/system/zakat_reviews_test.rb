@@ -54,17 +54,20 @@ class ZakatReviewsTest < ApplicationSystemTestCase
       find("[role=option][data-value=cash]").click
     end
     click_button I18n.t("zakat.journey.next", locale: :en)
+    assert_selector "details[data-zakat-wizard-target=cashEvidence]"
+    assert_no_button I18n.t("zakat.journey.evidence.title", locale: :en)
     click_button I18n.t("zakat.journey.review.analyze", locale: :en)
     assert_selector "#zakat-indicative-heading", text: I18n.t("zakat.local_prices.indicative_estimate", locale: :en), wait: 45
     assert_selector "[data-zakat-cash-planning-amount] bdi", text: "375 USD"
     assert_no_selector "[data-zakat-reference-total]"
 
-    find("[data-zakat-wizard-target=recap] button[data-step=date]").click
-    find("details[data-zakat-quotes-target=manual] summary").click
+    find("[data-zakat-wizard-target=analysis] button[data-open-manual-price=true]", match: :first).click
+    assert_selector "details[data-zakat-quotes-target=manual][open]"
     fill_in "review_gold_price", with: "100"
     fill_in "review_quote_source", with: "Dealer quote on June 1"
     find("label[for=review_quote_confirmed]", text: I18n.t("zakat.local_prices.quote_confirmed", locale: :en)).click
     click_button I18n.t("zakat.journey.next", locale: :en)
+    find("details[data-zakat-wizard-target=cashEvidence] > summary").click
     click_button I18n.t("zakat.journey.evidence.title", locale: :en)
     fill_in "review_historical_source", with: "Dated dealer price series"
     fill_in "review_historical_ceiling", with: "100"
@@ -116,6 +119,16 @@ class ZakatReviewsTest < ApplicationSystemTestCase
       assert_no_text "Later savings"
       assert evaluate_script("document.querySelector('[data-zakat-records-date]').scrollWidth <= document.querySelector('[data-zakat-records-date]').clientWidth")
     end
+    within "section[data-step=assets]" do
+      find("label", text: I18n.t("zakat.metals", locale: :ar)).click
+    end
+    click_button I18n.t("zakat.journey.next", locale: :ar)
+    assert_selector "section[data-step='account-#{account.id}']"
+    click_button I18n.t("zakat.journey.next", locale: :ar)
+    assert_selector "section[data-step=metals]"
+    click_button I18n.t("zakat.journey.next", locale: :ar)
+    assert_no_selector "details[data-zakat-wizard-target=cashEvidence]"
+    assert_button I18n.t("zakat.journey.evidence.title", locale: :ar)
 
     visit zakat_review_path(review)
     page.execute_script("document.documentElement.dataset.theme = 'dark'")

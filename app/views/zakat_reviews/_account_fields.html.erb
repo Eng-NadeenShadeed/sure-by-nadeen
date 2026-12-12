@@ -2,7 +2,8 @@
   <% selected = input["kind"] || ("debt" if ZakatReview::ASSET_TREATMENTS[account.accountable_type] == ["debt"]) %>
   <%= render DS::Select.new(form: line, method: :kind, items: zakat_select_items(zakat_kinds(account).reject { |_, value| value.blank? }), selected: selected,
     label: t("zakat.treatment"), placeholder: t("zakat.journey.choose"), scoped_ids: true,
-    html_options: { data: { zakat_kind: true, zakat_assets_target: "kind", action: "change->zakat-assets#update" } }) %>
+    html_options: { data: { zakat_kind: true, zakat_cash_account: (true if account.accountable_type == "Depository"),
+      zakat_assets_target: "kind", action: "change->zakat-assets#update" } }) %>
   <fieldset class="grid min-w-0 gap-3 sm:grid-cols-2" data-zakat-assets-target="fields" data-kinds="cash rent trade receivable home rental personal operational disposed">
     <%= line.number_field :share, label: t("zakat.share"), value: input["share"] || (100 if account.owner_id == Current.user.id), step: "any", min: 0, max: 100 %>
     <div class="flex items-start gap-3">
