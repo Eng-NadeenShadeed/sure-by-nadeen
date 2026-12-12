@@ -15,6 +15,15 @@ class CronScheduleTest < ActiveSupport::TestCase
     end
   end
 
+  test "Zakat refreshes prices and estimates daily in the scheduled queue" do
+    %w[refresh_zakat_metal_quotes refresh_zakat_reviews].each do |name|
+      config = SCHEDULE.fetch(name)
+      assert_match(/\A\d+ \d+ \* \* \*\z/, config.fetch("cron"))
+      assert_equal "scheduled", config.fetch("queue")
+      assert_equal "scheduled", config.fetch("class").constantize.new.queue_name
+    end
+  end
+
   test "cron ticks enqueue an ActiveJob wrapper even when the job class can't be resolved" do
     Sidekiq::Cron::Support.stubs(:safe_constantize).returns(nil)
     Sidekiq::Cron::Job.any_instance.stubs(:save_last_enqueue_time)

@@ -324,6 +324,19 @@ class ZakatReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 225, saved.snapshot.fetch("total").to_d
   end
 
+  test "labels an older stored market price without using it in the estimate" do
+    previous_date = @date - 1
+    ExchangeRate.create!(from_currency: "XAU", to_currency: "USD", date: previous_date, rate: "3110.347685612")
+    stub_request(:get, %r{/rate/(XAU|XAG)/USD}).with(query: { date: @date.iso8601 }).to_return(status: 503)
+
+    get metal_quotes_zakat_reviews_path(market: "PS", date: @date.iso8601, locale: :ar)
+
+    assert_response :success
+    assert_select "[data-zakat-previous-quote] time[datetime=?]", previous_date.iso8601
+    assert_select "[data-zakat-previous-quote]", text: /سعر سابق/
+    assert_select "[data-zakat-reference-nisab]", count: 0
+  end
+
   test "shows a preliminary amount when international pricing and hawl are available" do
     @user.family.update!(currency: "USD", country: "PS")
     ExchangeRate.create!(from_currency: "XAU", to_currency: "USD", date: @date, rate: "3110.34768")

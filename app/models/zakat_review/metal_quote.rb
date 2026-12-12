@@ -15,19 +15,27 @@ class ZakatReview::MetalQuote
   extend SslConfigurable
 
   class << self
-    def current(market:, currency:, date:)
+    def current(market:, currency:, date:, fallback: true)
       provider = PROVIDERS[market]
       return LocalResult.new(status: :manual) unless provider
-      return LocalResult.new(status: :historical) unless date == Date.current
-
-      rows = Rails.cache.fetch([ "zakat", "local_gold", market, date.iso8601, "dealer_buy", 1 ], expires_in: 3.minutes) do
-        const_get(provider).fetch
+      unless date == Date.current
+        return LocalResult.new(status: :historical, previous: previous(market: market, date: date))
       end
-      rows = rows.select { |row| row["market"] == market && row["basis"] == "dealer_buy" && PURE.key?(row["metal"]) }
+
+      rows = Observation.where(market: market, basis: "dealer_buy", quoted_on: date).pluck(:payload)
       dated = rows.select { |row| fresh_local?(row, date) }
+      if dated.empty? && fallback
+        rows += Rails.cache.fetch([ "zakat", "local_gold", market, date.iso8601, "dealer_buy", 1 ], expires_in: 3.minutes) do
+          const_get(provider).fetch
+        end
+        rows = rows.select { |row| row["market"] == market && row["basis"] == "dealer_buy" && PURE.key?(row["metal"]) }
+        dated = rows.select { |row| fresh_local?(row, date) }
+      end
       if dated.empty?
-        previous = rows.select { |row| row["date"] < date.iso8601 && Time.iso8601(row["quoted_at"]) <= Time.current }
-        return LocalResult.new(status: rows.empty? ? :unavailable : :stale, previous: previous)
+        older = previous(market: market, date: date)
+        published = rows.select { |row| row["date"] <= date.iso8601 && Time.iso8601(row["quoted_at"]) <= Time.current }
+        last_seen = (older + published).group_by { |row| row["metal"] }.values.map { |quotes| quotes.max_by { |row| row["quoted_at"] } }
+        return LocalResult.new(status: last_seen.empty? ? :unavailable : :stale, previous: last_seen)
       end
 
       rates = {}
@@ -58,11 +66,60 @@ class ZakatReview::MetalQuote
     def international(currency:, date:)
       return if date.future?
 
-      quotes = live_international_records(currency, date) if date == Date.current
-      quotes = stored_international_records(currency, date) if quotes.blank?
+      quotes = []
+      if date == Date.current
+        observations = Observation.where(market: INTERNATIONAL, basis: "wholesale_bid", quoted_on: date).pluck(:payload)
+        conversions = {}
+        quotes = observations.filter_map { |row| convert(row, currency, date, conversions) if fresh_local?(row, date) }
+      end
+      quotes += stored_international_records(currency, date).reject { |row| quotes.any? { |quote| quote["metal"] == row["metal"] } } unless quotes.size == SYMBOLS.size
+      if date == Date.current && quotes.size < SYMBOLS.size
+        quotes += live_international_records(currency, date).reject { |row| quotes.any? { |quote| quote["metal"] == row["metal"] } }
+      end
       missing = SYMBOLS.except(*quotes.pluck("metal"))
       quotes += dated_international_records(missing, currency, date) if missing.any?
       bundle(quotes, INTERNATIONAL, currency, date) if quotes.present?
+    end
+
+    def previous(market:, date:, currency: nil, metals: PURE.keys)
+      records = metals.filter_map do |metal|
+        observations = Observation.where(market: market, metal: metal).where(quoted_at: ..Time.current)
+        older = observations.where(quoted_on: ...date)
+        expired = observations.where(quoted_on: date).where(quoted_at: ...MAX_QUOTE_AGE.ago) if market == INTERNATIONAL
+        (expired ? older.or(expired) : older).order(quoted_on: :desc, quoted_at: :desc).pick(:payload)
+      end
+      if market == INTERNATIONAL && currency
+        records += metals.filter_map do |metal|
+          symbol = SYMBOLS.fetch(metal)
+          rate = ExchangeRate.where(from_currency: symbol, to_currency: [ currency, "USD" ], date: ...date).order(date: :desc).first
+          if rate
+            international_record(metal, rate.date, rate.to_currency, rate.rate.to_s("F"), "stored_spot", "Sure (#{symbol})").merge("unit" => "ozt")
+          end
+        end
+      end
+      records.group_by { |row| row["metal"] }.values.map { |quotes| quotes.max_by { |row| [ row["date"], row["quoted_at"].to_s ] } }
+    end
+
+    def price_per_gram(row)
+      BigDecimal(row.fetch("amount")) / UNITS.fetch(row.fetch("unit"))
+    end
+
+    def refresh_storage
+      date = Date.current
+      PROVIDERS.each do |market, provider|
+        store_from(market) do
+          rows = const_get(provider).fetch.select do |row|
+            row["market"] == market && row["date"] <= date.iso8601 && Time.iso8601(row.fetch("quoted_at")) <= Time.current
+          end
+          Observation.store(rows)
+          rows.any? { |row| fresh_local?(row, date) }
+        end
+      end
+      store_from(SOURCE_NAME) do
+        rows = wholesale_records(fetch_feed)
+        Observation.store(rows)
+        rows.any? { |row| row["date"] == date.iso8601 } || store_dated_spot(date)
+      end
     end
 
     def international_history(currency:, date:)
@@ -154,14 +211,42 @@ class ZakatReview::MetalQuote
 
     private
       def live_international_records(currency, date)
-        current = benchmark(currency: "USD")
-        return [] unless current
-
+        feed = Rails.cache.fetch([ "zakat", "indicative_metal_bids", date.iso8601 ], expires_in: 3.minutes) { fetch_feed }
         rates = {}
-        current.fetch("prices").filter_map do |metal, amount|
-          row = international_record(metal, date, "USD", amount, "wholesale_bid", SOURCE_NAME)
-          convert(row.merge("quoted_at" => current.fetch("quoted_at"), "source_url" => SOURCE_URL), currency, date, rates)
+        wholesale_records(feed).filter_map do |row|
+          convert(row, currency, date, rates) if fresh_local?(row, date)
         end
+      end
+
+      def wholesale_records(feed)
+        return [] unless feed && fresh?(Time.iso8601(feed.fetch("quoted_at")))
+
+        quoted_at = Time.iso8601(feed.fetch("quoted_at"))
+        feed.fetch("bids").map do |metal, amount|
+          international_record(metal, quoted_at.in_time_zone.to_date, "USD", amount, "wholesale_bid", SOURCE_NAME)
+            .merge("unit" => "ozt", "quoted_at" => quoted_at.iso8601, "source_url" => SOURCE_URL)
+        end
+      end
+
+      def store_dated_spot(date)
+        rows = dated_international_records(SYMBOLS, "USD", date)
+        return false if rows.empty?
+
+        ExchangeRate.insert_all(rows.map do |row|
+          { from_currency: SYMBOLS.fetch(row.fetch("metal")), to_currency: "USD", rate: row.fetch("amount"), date: date }
+        end, unique_by: :index_exchange_rates_on_base_converted_date_unique)
+        Observation.store(rows.map { |row| row.merge("quoted_at" => date.in_time_zone.iso8601) })
+        true
+      end
+
+      def store_from(source)
+        return if yield
+
+        DebugLogEntry.capture(category: "zakat", level: "warn", source: name,
+          message: "No new dated metal quote from the provider", metadata: { provider: source })
+      rescue StandardError => error
+        DebugLogEntry.capture(category: "zakat", level: "error", source: name,
+          message: "Could not refresh metal quotes (#{error.class.name})", metadata: { provider: source })
       end
 
       def stored_international_records(currency, date)
@@ -173,7 +258,12 @@ class ZakatReview::MetalQuote
           rate = rates[[ symbol, original ]]
           next unless ExchangeRate.valid_rate?(rate)
 
-          row = international_record(metal, date, original, rate.to_s("F"), "stored_spot", "Sure (#{symbol})")
+          observation = Observation.find_by(market: INTERNATIONAL, basis: "stored_spot", metal: metal, quoted_on: date)&.payload
+          row = if observation && observation["currency"] == original && BigDecimal(observation.fetch("amount")) == rate
+            observation
+          else
+            international_record(metal, date, original, rate.to_s("F"), "stored_spot", "Sure (#{symbol})")
+          end
           convert(row.merge("unit" => "ozt"), currency, date, conversions)
         end
       end

@@ -7,6 +7,7 @@
         "up_to_date": "Up to date",
         "needs_review": "Needs review for the selected date or Hawl"
       },
+      "previous_metal_quote_html": "%{metal} · Earlier price on %{date} · %{amount}",
       "journey": {
         "progress": "Review progress",
         "stages": {

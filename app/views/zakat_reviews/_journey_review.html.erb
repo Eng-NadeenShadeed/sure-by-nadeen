@@ -51,6 +51,7 @@
           <%= render "international_prices", quote: @indicative_quote, reference_only: true %>
         <% end %>
       <% end %>
+      <%= render "previous_metal_quotes", quotes: @previous_quotes.to_a %>
       <% if @report.issues.any? %>
         <%= render DS::Alert.new(title: t("zakat.workspace.needs_review"), variant: :warning) do %>
           <ul class="divide-y divide-subdued">

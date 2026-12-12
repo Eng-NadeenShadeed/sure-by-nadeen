@@ -36,6 +36,8 @@ class ZakatReviewsController < ApplicationController
     end
     if @quote&.dig("records", "gold").nil?
       @indicative = ZakatReview::MetalQuote.international(currency: currency, date: @date)
+      @previous_quotes = ZakatReview::MetalQuote.previous(market: ZakatReview::MetalQuote::INTERNATIONAL,
+        date: @date, currency: currency, metals: missing_metals(@indicative))
     end
     render layout: false
   rescue Date::Error
@@ -80,6 +82,10 @@ class ZakatReviewsController < ApplicationController
     if @market.present?
       @metal_quote_token = params.dig(:review, :metal_quote)
       @metal_quote = ZakatReview::MetalQuote.verify(@metal_quote_token, market: @market, currency: currency, date: @date)
+      if @metal_quote_token.blank? && @answers["gold_price"].blank?
+        @metal_quote = ZakatReview::MetalQuote.current(market: @market, currency: currency, date: @date, fallback: false).quote
+        @metal_quote_token = ZakatReview::MetalQuote.sign(@metal_quote) if @metal_quote
+      end
     end
     answers = ZakatReview::MetalQuote.apply(@answers, quote: @metal_quote, market: @market, currency: currency, date: @date)
     review = ZakatReview.new(user: Current.user, assessment_date: @date, currency: currency,
@@ -88,6 +94,8 @@ class ZakatReviewsController < ApplicationController
     save_evidence = params[:save_evidence] == "1"
     if preview && @market.present? && @answers["gold_price"].blank? && answers["gold_price"].blank?
       reference = ZakatReview::MetalQuote.international(currency: currency, date: @date)
+      @previous_quotes = ZakatReview::MetalQuote.previous(market: ZakatReview::MetalQuote::INTERNATIONAL,
+        date: @date, currency: currency, metals: missing_metals(reference))
       if reference&.dig("records", "gold")
         @indicative_quote = reference
         reference_rates = ZakatReview::MetalQuote.international_history(currency: currency, date: @date)
@@ -132,6 +140,10 @@ class ZakatReviewsController < ApplicationController
   end
 
   private
+    def missing_metals(quote)
+      ZakatReview::MetalQuote::SYMBOLS.keys - Array(quote&.fetch("metals"))
+    end
+
     def dated_assets
       @dated_assets ||= ZakatReview::DatedAssets.new(accounts: @accounts, date: @date).rows
     end

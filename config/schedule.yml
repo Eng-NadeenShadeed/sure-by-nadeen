@@ -110,6 +110,13 @@ generate_insights:
   queue: "scheduled"
   description: "Generates proactive financial insights for families with preview features enabled"
 
+refresh_zakat_metal_quotes:
+  cron: "0 9 * * *" # daily at 9:00 AM UTC
+  class: "Zakat::MetalQuotesRefreshJob"
+  active_job: true
+  queue: "scheduled"
+  description: "Stores dated sources for Zakat metal quotes"
+
 refresh_zakat_reviews:
   cron: "30 9 * * *" # daily at 9:30 AM UTC
   class: "Zakat::RefreshJob"

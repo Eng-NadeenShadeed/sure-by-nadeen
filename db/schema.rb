@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_120100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -3170,6 +3170,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_120000) do
     t.datetime "updated_at", null: false
     t.index ["family_id", "profile_id"], name: "index_wise_items_on_family_id_and_profile_id", unique: true
     t.index ["status"], name: "index_wise_items_on_status"
+  end
+
+  create_table "zakat_metal_quote_observations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "basis", null: false
+    t.string "market", null: false
+    t.string "metal", null: false
+    t.jsonb "payload", null: false
+    t.datetime "quoted_at", null: false
+    t.date "quoted_on", null: false
+    t.index ["market", "basis", "metal", "quoted_on"], name: "index_zakat_metal_quote_observations_by_day", unique: true
   end
 
   create_table "zakat_reviews", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|

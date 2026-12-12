@@ -1,0 +1,14 @@
+<%# locals: (quotes:) %>
+<% quotes.each do |row| %>
+  <% date = Date.iso8601(row.fetch("date")) %>
+  <% per_gram = ZakatReview::MetalQuote.price_per_gram(row) %>
+  <p class="mt-2 text-sm text-secondary" data-zakat-previous-quote>
+    <%= t("zakat.previous_metal_quote_html", metal: t("zakat.journey.#{row.fetch("metal")}_price"),
+      date: tag.bdi(tag.time(l(date), datetime: date.iso8601)), amount: tag.bdi(zakat_money(per_gram, row.fetch("currency")))) %>
+    <% if row["source_url"] %>
+      <%= link_to row.fetch("source"), row.fetch("source_url"), class: "underline", target: "_blank", rel: "noopener noreferrer" %>
+    <% else %>
+      <bdi><%= row.fetch("source") %></bdi>
+    <% end %>
+  </p>
+<% end %>
