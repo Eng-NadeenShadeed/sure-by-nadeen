@@ -47,7 +47,7 @@ class ZakatReview::MetalQuote
 
     def benchmark(currency:)
       date = Date.current
-      feed = Rails.cache.fetch([ "zakat", "indicative_metal_bids", date.iso8601 ], expires_in: 3.minutes) { fetch_feed }
+      feed = stored_benchmark(date) || cached_feed(date)
       return unless feed && Observation.fresh_timestamp?(Time.iso8601(feed.fetch("quoted_at")))
 
       rate, fx_date, fx_source = currency_rate("USD", currency, date)
@@ -68,9 +68,8 @@ class ZakatReview::MetalQuote
 
       quotes = []
       if date == Date.current
-        observations = Observation.where(market: INTERNATIONAL, basis: "wholesale_bid", quoted_on: date).pluck(:payload)
         conversions = {}
-        quotes = observations.filter_map { |row| convert(row, currency, date, conversions) if Observation.fresh_payload?(row, date) }
+        quotes = stored_wholesale_quotes(date).filter_map { |row| convert(row, currency, date, conversions) }
       end
       quotes += stored_international_records(currency, date).reject { |row| quotes.any? { |quote| quote["metal"] == row["metal"] } } unless quotes.size == SYMBOLS.size
       if date == Date.current && quotes.size < SYMBOLS.size
@@ -203,10 +202,29 @@ class ZakatReview::MetalQuote
     end
 
     private
+      def stored_benchmark(date)
+        rows = stored_wholesale_quotes(date).select do |row|
+          row.values_at("source", "currency", "unit") == [ SOURCE_NAME, "USD", "ozt" ] && ExchangeRate.valid_rate?(row["amount"])
+        end
+        bids = rows.index_by { |row| row.fetch("metal") }.slice(*SYMBOLS.keys)
+        timestamps = bids.values.pluck("quoted_at").uniq
+        return unless bids.size == SYMBOLS.size && timestamps.one?
+
+        { "quoted_at" => timestamps.first, "bids" => bids.transform_values { |row| row.fetch("amount") } }
+      end
+
+      def stored_wholesale_quotes(date)
+        Observation.where(market: INTERNATIONAL, basis: "wholesale_bid", quoted_on: date).pluck(:payload)
+          .select { |row| Observation.fresh_payload?(row, date) }
+      end
+
+      def cached_feed(date)
+        Rails.cache.fetch([ "zakat", "indicative_metal_bids", date.iso8601 ], expires_in: 3.minutes) { fetch_feed }
+      end
+
       def live_international_records(currency, date)
-        feed = Rails.cache.fetch([ "zakat", "indicative_metal_bids", date.iso8601 ], expires_in: 3.minutes) { fetch_feed }
         rates = {}
-        wholesale_records(feed).filter_map do |row|
+        wholesale_records(cached_feed(date)).filter_map do |row|
           convert(row, currency, date, rates) if Observation.fresh_payload?(row, date)
         end
       end

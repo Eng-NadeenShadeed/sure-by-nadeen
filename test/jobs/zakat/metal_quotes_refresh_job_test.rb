@@ -22,6 +22,9 @@ class Zakat::MetalQuotesRefreshJobTest < ActiveJob::TestCase
     reference = ZakatReview::MetalQuote.international(currency: "USD", date: Date.current)
     assert_equal "100.0", reference.dig("prices", "gold")
     assert_equal "Standard Bullion", reference.dig("records", "gold", "source")
+    benchmark = ZakatReview::MetalQuote.benchmark(currency: "USD")
+    assert_equal reference.fetch("prices"), benchmark.fetch("prices")
+    assert_equal reference.dig("records", "gold", "quoted_at"), benchmark.fetch("quoted_at")
     assert_equal 2800, ExchangeRate.find_by!(from_currency: "XAU", to_currency: "USD", date: Date.current).rate
     assert_requested :get, ZakatReview::MetalQuote::Jordan::PAGE, times: 1
     assert_requested :get, ZakatReview::MetalQuote::FEED_URL, times: 1
