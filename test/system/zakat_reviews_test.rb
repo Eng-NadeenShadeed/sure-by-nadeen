@@ -41,7 +41,8 @@ class ZakatReviewsTest < ApplicationSystemTestCase
     find("#market_trigger").click
     find("[role=option][data-value=US]").click
     assert_selector "turbo-frame#zakat_metal_prices[src*='market=US']"
-    click_button I18n.t("zakat.journey.next", locale: :en)
+    find_button(I18n.t("zakat.journey.next", locale: :en)).send_keys(:space)
+    assert_selector "html[dir=ltr] #zakat-assets-heading:focus"
     within "section[data-step=assets] [data-zakat-records-date='#{date.iso8601}']" do
       assert_no_text "Later savings"
       assert_text "Other savings"
@@ -99,13 +100,17 @@ class ZakatReviewsTest < ApplicationSystemTestCase
       click_link I18n.t("zakat.title", locale: :ar)
     end
     assert_current_path zakat_reviews_path, wait: 45
+    assert_selector "main dt", text: I18n.t("zakat.saved_estimate", locale: :ar)
+    assert_selector "main dd bdi[dir=ltr]", text: "300 USD"
+    assert evaluate_script("document.querySelector('main').scrollWidth <= document.querySelector('main').clientWidth")
     assert_selector "[data-zakat-refresh-status]", text: I18n.t("zakat.refresh_status.needs_review", locale: :ar)
+    assert_selector "[data-zakat-refresh-status] svg[aria-hidden=true]"
     visit new_zakat_review_path(locale: :ar)
     find("input[name=assessment_date]").set(date)
     assert_selector "[data-zakat-international-prices] h2", text: I18n.t("zakat.local_prices.indicative", locale: :ar)
     assert evaluate_script("document.querySelector('[data-zakat-international-prices]').scrollWidth <= document.querySelector('[data-zakat-international-prices]').clientWidth")
-    click_button I18n.t("zakat.journey.next", locale: :ar)
-    assert_selector "html[dir=rtl]"
+    find_button(I18n.t("zakat.journey.next", locale: :ar)).send_keys(:space)
+    assert_selector "html[dir=rtl] #zakat-assets-heading:focus"
     within "section[data-step=assets] [data-zakat-records-date='#{date.iso8601}']" do
       assert_text "Hawl savings"
       assert_no_text "Later savings"
