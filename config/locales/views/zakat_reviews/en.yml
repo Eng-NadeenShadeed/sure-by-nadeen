@@ -3,7 +3,7 @@
     "zakat": {
       "title": "Zakat",
       "refresh_status": {
-        "last_checked_html": "Last checked %{date} · %{status}",
+        "last_checked_html": "Last checked %{date}",
         "up_to_date": "Up to date",
         "needs_review": "Needs review for the selected date or Hawl"
       },

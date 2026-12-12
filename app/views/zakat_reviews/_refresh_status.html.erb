@@ -1,8 +1,12 @@
 <%# locals: (review:) %>
 <% if review.last_checked_at && review.refresh_status && !review.draft? %>
-  <p class="text-sm text-secondary" data-zakat-refresh-status>
-    <%= t("zakat.refresh_status.last_checked_html",
-      date: tag.bdi(tag.time(l(review.last_checked_at.to_date, format: :long), datetime: review.last_checked_at.iso8601)),
-      status: t("zakat.refresh_status.#{review.refresh_status}")) %>
-  </p>
+  <% up_to_date = review.refresh_status == "up_to_date" %>
+  <div class="flex flex-wrap items-center gap-1.5" data-zakat-refresh-status>
+    <%= render DS::Pill.new(label: t("zakat.refresh_status.#{review.refresh_status}"),
+      tone: (up_to_date ? :success : :warning), icon: (up_to_date ? "check" : "triangle-alert"), marker: false) %>
+    <span class="text-sm text-secondary">
+      <%= t("zakat.refresh_status.last_checked_html",
+        date: tag.bdi(tag.time(l(review.last_checked_at.to_date, format: :long), datetime: review.last_checked_at.iso8601))) %>
+    </span>
+  </div>
 <% end %>

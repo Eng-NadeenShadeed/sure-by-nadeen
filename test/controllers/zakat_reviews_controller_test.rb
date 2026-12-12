@@ -81,6 +81,7 @@ class ZakatReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "up_to_date", review.reload.refresh_status
     get zakat_reviews_path
     assert_select "[data-zakat-refresh-status]", text: /Up to date/
+    assert_select "[data-zakat-refresh-status] svg[aria-hidden=true]"
 
     add_transaction(@date - 1, 700, "Backdated expense")
     @balance.update!(start_cash_balance: 8300, balance: 8300)
@@ -107,6 +108,7 @@ class ZakatReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_select "html[dir=rtl]"
     assert_select "[data-zakat-refresh-status] bdi time[datetime]"
     assert_select "[data-zakat-refresh-status]", text: /#{I18n.t("zakat.refresh_status.needs_review", locale: :ar)}/
+    assert_select "[data-zakat-refresh-status] svg[aria-hidden=true]"
     assert_select "#zakat-comparison th", text: I18n.t("zakat.comparison.after", locale: :ar)
     assert_select "#zakat-comparison a[href=?]", new_zakat_review_path(from: review.id, locale: :ar), text: I18n.t("zakat.comparison.review_updated", locale: :ar)
 
