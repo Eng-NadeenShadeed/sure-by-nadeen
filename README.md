@@ -31,7 +31,16 @@ involved: [Discord](https://discord.gg/36ZGBsxYEK) • [Website](https://sure.am
 
 ## Hackathon round two
 
-I fixed a crash when previewing a Zakat estimate and made saved and revised amounts easier to distinguish after a backdated edit. New reviews can automatically show a preliminary amount from international prices and balance history, or a planning amount if the Hawl still needs review. Saved estimates use a dated local dealer’s buying price. I added regression coverage for missing and mismatched quotes, dated local prices, and previously saved estimates.
+| Problem | Decision | Trade-off |
+| --- | --- | --- |
+| A backdated edit could go unnoticed until the user opened a saved Zakat estimate. | `Zakat::RefreshJob` checks daily and after successful account syncs. It records the check status and next known Hawl date while preserving the saved estimate. | A check recalculates the report at its original assessment date. Redis coalesces checks queued close together for the same user. |
+| An expired price cache made the price step wait for providers. | A daily job stores dated metal quotes with their sources. The price step reads storage first. | Providers are sampled once a day. Missing prices or conversion rates can still require a bounded live request. |
+| Submission mixed HTTP handling, quote resolution, and persistence. Compatibility checks were spread across the report and controller. | The submission object owns the review workflow. A method capability map preserves the behavior of older estimates, and a dedicated object handles background quote storage. | Each saved method still keeps its own rules and evidence. |
+| The saved list gave little context, and the price basis behind two estimates was easy to miss. | The list shows the saved amount, next known Hawl date, and a labeled check badge. The form names international figures as indicative and marks conditional cash figures as planning only. | A revised amount still requires confirmation. The list shows a dash when a value is unavailable. |
+
+**Known limits.** The report covers one assessment date and has no monthly breakdown. Hawl completion is flagged on the report and does not send a notification. The calculation follows a single Shafi‘i method and cites Jordan’s General Iftaa Department. Direct citations from classical Shafi‘i books are outside this round. Review answers are stored as JSONB.
+
+[Round two verification and demo](docs/zakat-round2-notes.md).
 
 ## Backstory
 
