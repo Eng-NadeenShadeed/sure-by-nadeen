@@ -3,6 +3,8 @@ class Zakat::RefreshJob < ApplicationJob
 
   PENDING_FOR = 5.minutes
   COALESCE_FOR = 5.seconds
+  # Coalesce requests while a check is queued. A job whose reservation expired
+  # can only release its own token, even if another check has queued in its place.
   RELEASE_PENDING = <<~LUA.freeze
     if redis.call('GET', KEYS[1]) == ARGV[1] then
       return redis.call('DEL', KEYS[1])
