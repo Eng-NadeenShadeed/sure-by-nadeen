@@ -136,7 +136,9 @@
       "unavailable_value": "—",
       "local_prices": {
         "indicative_estimate": "Indicative estimate",
-        "indicative_help": "International prices are shown in the report currency. The indicative amount can differ from a new saved estimate, which uses a local dealer’s buying price on the assessment date."
+        "indicative_help": "International prices are shown in the report currency. The indicative amount can differ from a new saved estimate, which uses a local dealer’s buying price on the assessment date.",
+        "cash_planning_amount": "Cash planning figure only",
+        "cash_planning_help": "This figure assumes the Hawl is complete for the selected cash balances. Confirm the Hawl to calculate the amount due."
       },
       "saved_on": "Saved on",
       "workspace": {
