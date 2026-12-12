@@ -37,6 +37,14 @@
             <p class="text-2xl font-semibold tabular-nums privacy-sensitive" data-zakat-reference-total>
               <bdi dir="ltr"><%= zakat_money(@indicative_report.calculation.total, @indicative_report.review.currency) %></bdi>
             </p>
+          <% elsif (planning_amount = @indicative_report.cash_planning_amount) %>
+            <dl>
+              <dt class="text-sm font-medium text-primary"><%= t("zakat.local_prices.cash_planning_amount") %></dt>
+              <dd class="text-2xl font-semibold tabular-nums privacy-sensitive" data-zakat-cash-planning-amount>
+                <bdi dir="ltr"><%= zakat_money(planning_amount, @indicative_report.review.currency) %></bdi>
+              </dd>
+            </dl>
+            <p class="text-sm text-secondary"><%= t("zakat.local_prices.cash_planning_help") %></p>
           <% else %>
             <p class="text-sm text-secondary"><%= t("zakat.local_prices.indicative_incomplete") %></p>
           <% end %>
@@ -48,8 +56,9 @@
           <ul class="divide-y divide-subdued">
             <% @report.issues.each do |key, name| %>
               <% step = zakat_issue_step(key, name, @accounts, selections) %>
+              <% message = @indicative_quote && key == :gold_quote ? "zakat.local_prices.local_price_to_save" : "zakat.issues.#{key}" %>
               <li class="flex flex-wrap items-center justify-between gap-1 py-2">
-                <span><%= t("zakat.issues.#{key}", account: name) %></span>
+                <span><%= t(message, account: name) %></span>
                 <% if key == :hawl_fifo %>
                   <%= render DS::Link.new(text: t("zakat.journey.check"), href: "#review_fifo_confirmed", variant: :ghost, size: :sm) %>
                 <% elsif step != "review" %>

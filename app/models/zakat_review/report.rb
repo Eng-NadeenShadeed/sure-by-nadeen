@@ -94,6 +94,14 @@ class ZakatReview::Report
     calculation.present? && issues.empty?
   end
 
+  def cash_planning_amount
+    return unless calculation && issues == [ [ :hawl_hawl_unknown, nil ] ]
+    return if calculation.amounts.except("cash").values.any? { |owned, _| owned.nonzero? }
+
+    cash = calculation.amounts.fetch("cash").first
+    cash * ZakatReview::Calculation::RATE if cash >= calculation.gold_threshold
+  end
+
   def cash_summary
     return {} unless complete?
 

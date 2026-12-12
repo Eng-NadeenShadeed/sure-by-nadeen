@@ -21,7 +21,8 @@ class ZakatReviewsTest < ApplicationSystemTestCase
     other = user.family.accounts.create!(name: "Other savings", owner: user, currency: "USD", balance: 90_000,
       accountable: Depository.new, status: "active")
     other.balances.create!(date: date, currency: "USD", balance: 90_000, start_cash_balance: 90_000)
-    ExchangeRate.insert_all((opening..date).map { |day| { from_currency: "XAU", to_currency: "USD", date: day, rate: "3110.34768" } })
+    ZakatReview::MetalQuote.stubs(:international_history).returns({})
+    ExchangeRate.create!(from_currency: "XAU", to_currency: "USD", date: date, rate: "3110.34768")
     ExchangeRate.create!(from_currency: "XAG", to_currency: "USD", date: date, rate: "31.1034768")
     sign_in user
     visit root_path
@@ -54,7 +55,8 @@ class ZakatReviewsTest < ApplicationSystemTestCase
     click_button I18n.t("zakat.journey.next", locale: :en)
     click_button I18n.t("zakat.journey.review.analyze", locale: :en)
     assert_selector "#zakat-indicative-heading", text: I18n.t("zakat.local_prices.indicative_estimate", locale: :en), wait: 45
-    assert_selector "[data-zakat-reference-total] bdi", text: "300 USD"
+    assert_selector "[data-zakat-cash-planning-amount] bdi", text: "375 USD"
+    assert_no_selector "[data-zakat-reference-total]"
 
     find("[data-zakat-wizard-target=recap] button[data-step=date]").click
     find("details[data-zakat-quotes-target=manual] summary").click

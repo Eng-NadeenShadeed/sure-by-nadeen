@@ -10,6 +10,8 @@ New reviews ask for the valuation market, initially using the household's countr
 
 When a local gold quote is unavailable, Sure can display an approximate Nisab from [Standard Bullion](https://standardbullion.com/market-data) for today, a stored spot rate, or an exact-date observation from [Frankfurter](https://frankfurter.dev/). The review shows a preliminary zakat amount when the balances and Hawl evidence support one. It can fetch up to 355 days of international gold prices in one request. Each result applies to its quoted day, and gaps in the data can leave the amount unresolved. A saved estimate requires the local dealer quote and local pricing evidence. A troy ounce is 31.1034768 grams.
 
+For a cash-only preview above the approximate Nisab, Sure can show a planning amount when the only unresolved fact is the Hawl. The figure is 2.5% of the selected balances on the assessment date, conditional on a completed Hawl. It stays separate from the amount due and is never saved as the estimate.
+
 Saved local-price reviews retain their dated dealer prices. For Jordanian gold, the local quote provider uses the buying column in the [Al Lahham Jewelry bulletin](https://allahhamjewelry.com/#prices), which attributes the prices to the Jordanian Jewelers Syndicate. A proportional conversion records the purity used and whether the price was normalized.
 
 Assessment-currency conversion uses a stored rate or [Frankfurter](https://frankfurter.dev/) dated on the assessment day or the latest available day within the previous five calendar days. The saved quote records that date and rate. Daily Hawl evidence in another currency requires an exact stored exchange rate for each day.

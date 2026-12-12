@@ -291,7 +291,8 @@ class ZakatReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "#zakat-estimate-heading", count: 0
     assert_select "[data-zakat-reference-nisab] bdi", text: "9,350 USD"
-    assert_includes response.body, I18n.t("zakat.issues.gold_quote")
+    assert_select "[data-zakat-cash-planning-amount]", count: 0
+    assert_includes response.body, I18n.t("zakat.local_prices.local_price_to_save")
     assert_no_difference("ZakatReview.count") { post zakat_reviews_path, params: @params }
     assert_response :unprocessable_entity
 
@@ -337,18 +338,27 @@ class ZakatReviewsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "leaves the preliminary amount blank when gold history is unavailable" do
+  test "shows a cash planning amount only when confirming the hawl is the remaining question" do
     @user.family.update!(currency: "USD", country: "PS")
     ExchangeRate.create!(from_currency: "XAU", to_currency: "USD", date: @date, rate: "3110.34768")
     ExchangeRate.create!(from_currency: "XAG", to_currency: "USD", date: @date, rate: "31.1034768")
     @params[:review].delete(:gold_price)
     ZakatReview::MetalQuote.stubs(:international_history).returns({})
 
-    post zakat_reviews_path, params: @params.merge(preview: "1")
+    %i[en ar].each do |locale|
+      post zakat_reviews_path(locale: locale), params: @params.merge(preview: "1")
 
+      assert_response :success
+      assert_select "[data-zakat-reference-nisab] bdi", text: "8,500 USD"
+      assert_select "[data-zakat-reference-total]", count: 0
+      assert_select "[data-zakat-cash-planning-amount] bdi", text: "225 USD"
+      assert_includes response.body, I18n.t("zakat.local_prices.cash_planning_help", locale: locale)
+    end
+
+    @balance.destroy!
+    post zakat_reviews_path, params: @params.merge(preview: "1")
     assert_response :success
-    assert_select "[data-zakat-reference-nisab] bdi", text: "8,500 USD"
-    assert_select "[data-zakat-reference-total]", count: 0
+    assert_select "[data-zakat-cash-planning-amount]", count: 0
     assert_includes response.body, I18n.t("zakat.local_prices.indicative_incomplete")
   end
 
