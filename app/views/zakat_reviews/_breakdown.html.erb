@@ -41,7 +41,7 @@
       end %>
       <p class="wrap-anywhere"><%= t("zakat.threshold", amount: zakat_money(calculation.gold_threshold, review.currency), price: review.answers["gold_price"], source: gold_source) %></p>
       <% if review.recorded_pricing? && quote %>
-        <%= render (review.local_pricing? ? "local_prices" : "international_prices"), quote: quote %>
+        <%= render (review.local_pricing? ? "local_prices" : "international_prices"), quote: quote, policy: review.policy %>
       <% elsif quote %>
         <% prices = quote.fetch("metals").index_with { |metal| review.answers.fetch("#{metal}_price") } %>
         <%= render "metal_prices", quote: quote, prices: prices %>

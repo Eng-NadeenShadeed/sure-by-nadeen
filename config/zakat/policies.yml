@@ -1,0 +1,32 @@
+method_versions:
+  jo-shafii-1: jo-shafii-v1
+  jo-shafii-2: jo-shafii-v1
+  jo-shafii-3: jo-shafii-v1
+  jo-shafii-4: jo-shafii-v1
+  jo-shafii-5: jo-shafii-v1
+
+policies:
+  jo-shafii-v1:
+    rules:
+      rate:
+        value: "0.025"
+        source: cash
+      gold_nisab:
+        grams: 85
+        source: gold
+      silver_nisab:
+        grams: 600
+        source: silver
+    sources:
+      cash: https://aliftaa.jo/fatwa/3092/
+      gold: https://aliftaa.jo/fatwa/4327/
+      silver: https://www.aliftaa.jo/photos/3fee077a-9e60-4e3c-8db9-c4e83032b564.pdf#page=49
+      jewelry: https://aliftaa.jo/fatwa/2280/
+      rental: https://aliftaa.jo/fatwa/1217/
+      trade: https://aliftaa.jo/fatwa/2975/
+      debt: https://aliftaa.jo/fatwa/255/
+    expanded_sources:
+      commerce: https://aliftaa.jo/QuestionPrint.aspx?QuestionId=3712
+      trade_nisab: https://aliftaa.jo/research-fatwas/2974
+      profits: https://www.aliftaa.jo/fatwa/576/
+      shares: https://www.aliftaa.jo/research-fatwas/663/

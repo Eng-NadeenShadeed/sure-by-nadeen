@@ -1,5 +1,7 @@
 class ZakatReview < ApplicationRecord
   belongs_to :user
+  has_many :account_answers, class_name: "ZakatReview::AccountAnswer", foreign_key: :zakat_review_id, inverse_of: :review
+  has_many :metal_lot_answers, class_name: "ZakatReview::MetalLotAnswer", foreign_key: :zakat_review_id, inverse_of: :review
 
   LEGACY_METHOD = "jo-shafii-1"
   CASH_METHOD = "jo-shafii-2"
@@ -29,31 +31,19 @@ class ZakatReview < ApplicationRecord
     "Loan" => %w[debt],
     "OtherLiability" => %w[debt]
   }.freeze
-  EXPANDED_SOURCES = {
-    commerce: "https://aliftaa.jo/QuestionPrint.aspx?QuestionId=3712",
-    trade_nisab: "https://aliftaa.jo/research-fatwas/2974",
-    profits: "https://www.aliftaa.jo/fatwa/576/",
-    shares: "https://www.aliftaa.jo/research-fatwas/663/"
-  }.freeze
-  SOURCES = {
-    cash: "https://aliftaa.jo/fatwa/3092/",
-    gold: "https://aliftaa.jo/fatwa/4327/",
-    silver: "https://www.aliftaa.jo/photos/3fee077a-9e60-4e3c-8db9-c4e83032b564.pdf#page=49",
-    jewelry: "https://aliftaa.jo/fatwa/2280/",
-    rental: "https://aliftaa.jo/fatwa/1217/",
-    trade: "https://aliftaa.jo/fatwa/2975/",
-    debt: "https://aliftaa.jo/fatwa/255/"
-  }.freeze
-
   validates :assessment_date, :currency, :method_version, presence: true
   validate { errors.add(:assessment_date, :invalid) if assessment_date && assessment_date.future? }
+  after_save :persist_structured_answers, if: :saved_change_to_answers?
 
   scope :saved_estimates, -> { where("snapshot -> 'draft' IS DISTINCT FROM 'true'::jsonb") }
   scope :with_expanded_coverage, -> { where(method_version: METHOD_CAPABILITIES.select { |_, capabilities| capabilities.include?(:expanded) }.keys) }
   scope :including_account, ->(id) do
-    where("answers @> :accounts OR answers @> :metals",
+    legacy = where(structured_answers: false).where("answers @> :accounts OR answers @> :metals",
       accounts: { accounts: { id => {} } }.to_json,
       metals: { metal_lots: [ { account_id: id } ] }.to_json)
+    indexed = where(structured_answers: true)
+    legacy.or(indexed.where(id: AccountAnswer.where(account_id: id).select(:zakat_review_id)))
+      .or(indexed.where(id: MetalLotAnswer.where(account_id: id).select(:zakat_review_id)))
   end
 
   def self.consistent_read(&block)
@@ -104,6 +94,10 @@ class ZakatReview < ApplicationRecord
     supports?(:legacy_calculation)
   end
 
+  def policy
+    Policy.for_method(method_version)
+  end
+
   def account_ids
     ids = answers.fetch("accounts", {}).keys
     ids |= Array(answers["metal_lots"]).filter_map { |lot| lot["account_id"].presence } if expanded?
@@ -118,6 +112,10 @@ class ZakatReview < ApplicationRecord
   end
 
   private
+    def persist_structured_answers
+      AnswerStorage.new(self).persist
+    end
+
     def supports?(capability)
       METHOD_CAPABILITIES[method_version]&.include?(capability) || false
     end

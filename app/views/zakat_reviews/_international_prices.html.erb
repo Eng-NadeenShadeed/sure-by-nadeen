@@ -1,4 +1,4 @@
-<%# locals: (quote:, reference_only: false) %>
+<%# locals: (quote:, reference_only: false, policy: ZakatReview::Policy.current) %>
 <div class="space-y-2 rounded-lg border border-primary bg-surface-inset p-3" data-zakat-international-prices>
   <div class="flex flex-wrap items-center justify-between gap-1">
     <h2 class="flex items-center gap-2 text-sm font-semibold text-primary"><%= icon "coins", size: "sm" %><%= t(reference_only ? "zakat.local_prices.indicative" : "zakat.prices.international") %></h2>
@@ -22,7 +22,7 @@
       </div>
     <% end %>
   </dl>
-  <% if reference_only && (nisab = ZakatReview::MetalQuote.gold_nisab(quote)) %>
+  <% if reference_only && (nisab = ZakatReview::MetalQuote.gold_nisab(quote, policy: policy)) %>
     <p class="text-sm" data-zakat-reference-nisab>
       <%= t("zakat.local_prices.indicative_nisab") %> ·
       <bdi dir="ltr" class="font-medium tabular-nums privacy-sensitive"><%= zakat_money(nisab, quote.fetch("currency")) %></bdi>

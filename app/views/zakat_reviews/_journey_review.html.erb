@@ -48,7 +48,7 @@
           <% else %>
             <p class="text-sm text-secondary"><%= t("zakat.local_prices.indicative_incomplete") %></p>
           <% end %>
-          <%= render "international_prices", quote: @indicative_quote, reference_only: true %>
+          <%= render "international_prices", quote: @indicative_quote, reference_only: true, policy: @indicative_report.policy %>
         <% end %>
       <% end %>
       <%= render "previous_metal_quotes", quotes: @previous_quotes.to_a %>
@@ -77,7 +77,7 @@
         <%= render DS::Alert.new(variant: :warning, message: t("zakat.hawl.reconfirm")) %>
       <% end %>
       <% if (quote = @report.review.answers["metal_quote"]) && quote != @metal_quote %>
-        <%= render (@report.review.local_pricing? ? "local_prices" : "international_prices"), quote: quote %>
+        <%= render (@report.review.local_pricing? ? "local_prices" : "international_prices"), quote: quote, policy: @report.policy %>
       <% end %>
       <%= render "hawl", report: @report %>
       <%= render "coverage", report: @report %>

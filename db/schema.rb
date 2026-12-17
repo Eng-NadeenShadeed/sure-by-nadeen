@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_120100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_102300) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -3182,6 +3182,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_120100) do
     t.index ["market", "basis", "metal", "quoted_on"], name: "index_zakat_metal_quote_observations_by_day", unique: true
   end
 
+  create_table "zakat_review_account_answers", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "account_id", null: false
+    t.jsonb "evidence", default: {}, null: false
+    t.string "kind"
+    t.decimal "ownership_share"
+    t.uuid "zakat_review_id", null: false
+    t.index ["account_id", "zakat_review_id"], name: "index_zakat_account_answers_on_account_and_review"
+    t.index ["zakat_review_id", "account_id"], name: "index_zakat_account_answers_on_review_and_account", unique: true
+  end
+
+  create_table "zakat_review_metal_lot_answers", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "account_id"
+    t.jsonb "evidence", default: {}, null: false
+    t.string "metal"
+    t.integer "position", null: false
+    t.string "purpose"
+    t.uuid "zakat_review_id", null: false
+    t.index ["account_id", "zakat_review_id"], name: "index_zakat_metal_answers_on_account_and_review", where: "(account_id IS NOT NULL)"
+    t.index ["zakat_review_id", "position"], name: "index_zakat_metal_answers_on_review_and_position", unique: true
+  end
+
   create_table "zakat_reviews", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.jsonb "answers", null: false
     t.date "assessment_date", null: false
@@ -3192,6 +3213,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_120100) do
     t.date "next_hawl_due_on"
     t.string "refresh_status"
     t.jsonb "snapshot", null: false
+    t.boolean "structured_answers", default: false, null: false
     t.datetime "updated_at", null: false
     t.uuid "user_id", null: false
     t.index ["user_id"], name: "index_zakat_reviews_on_user_id"
@@ -3410,5 +3432,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_120100) do
   add_foreign_key "weekly_cleanup_runs", "users", on_delete: :cascade
   add_foreign_key "wise_accounts", "wise_items", on_delete: :cascade
   add_foreign_key "wise_items", "families"
+  add_foreign_key "zakat_review_account_answers", "zakat_reviews", on_delete: :cascade
+  add_foreign_key "zakat_review_metal_lot_answers", "zakat_reviews", on_delete: :cascade
   add_foreign_key "zakat_reviews", "users", on_delete: :cascade
 end

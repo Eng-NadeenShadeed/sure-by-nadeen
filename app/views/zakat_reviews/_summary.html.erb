@@ -36,7 +36,7 @@ end %>
     </div>
     <div class="flex flex-wrap items-baseline gap-x-2">
       <dt class="text-secondary"><%= t("zakat.metrics.rate") %></dt>
-      <dd class="font-medium tabular-nums"><bdi><%= number_to_percentage(ZakatReview::Calculation::RATE * 100, precision: 1, significant: false) %></bdi></dd>
+      <dd class="font-medium tabular-nums"><bdi><%= number_to_percentage(report.policy.rate * 100, precision: 1, significant: false) %></bdi></dd>
     </div>
   </dl>
 <% end %>

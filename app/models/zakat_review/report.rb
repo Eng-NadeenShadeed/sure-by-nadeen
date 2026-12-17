@@ -1,9 +1,7 @@
 class ZakatReview::Report
   class InvalidAmount < ArgumentError; end
 
-  INTERNATIONAL_REVISION_VERSION = 2
-
-  attr_reader :review, :rows, :issues, :calculation, :revision, :hawl, :metal_lots, :scope_rows, :historical_fx
+  attr_reader :review, :rows, :issues, :calculation, :revision, :hawl, :metal_lots, :scope_rows, :historical_fx, :policy
 
   def self.international_preview(review, viewer, quote:, reference_rates:)
     indicative_review = review.dup
@@ -18,6 +16,7 @@ class ZakatReview::Report
 
   def initialize(review, viewer, preview: false, reference_rates: {})
     @review = review
+    @policy = review.policy
     @reference_rates = reference_rates
     @answers = review.answers
     @issues = []
@@ -36,7 +35,7 @@ class ZakatReview::Report
     if review.expanded?
       @coverage = ZakatReview::AssetCoverage.new(review: review, viewer: viewer, selected: accounts, balances: @balances, rates: @rates)
       @metal_lots = ZakatReview::MetalLots.new(inputs: Array(@answers["metal_lots"]), date: review.assessment_date,
-        accounts: accounts, opening_dates: @coverage.opening_dates)
+        accounts: accounts, opening_dates: @coverage.opening_dates, policy: policy)
     end
     accounts.each do |account|
       input = @answers.fetch("accounts", {}).fetch(account.id, { "kind" => "metal" })
@@ -66,9 +65,9 @@ class ZakatReview::Report
     end
     issue(:empty) if accounts.empty? && @values["gold"].first.zero? && silver_weight.zero? && metal_lots&.rows.blank?
     issue(:attestation) unless preview || @answers["confirmed"] == "1"
-    @calculation = ZakatReview::Calculation.new(values: @values, gold_price: gold_price, silver_weight: silver_weight)
+    @calculation = ZakatReview::Calculation.new(values: @values, gold_price: gold_price, silver_weight: silver_weight, policy: policy)
     add_due_to_rows if metal_lots
-    @revision = revision_for(accounts)
+    @revision = Revision.new(review: review, accounts: accounts, rows: rows, hawl: hawl, metal_lots: metal_lots, historical_fx: historical_fx).digest
   rescue InvalidAmount
     issue(:numbers)
   rescue ZakatReview::HawlEvidence::Invalid
@@ -96,7 +95,7 @@ class ZakatReview::Report
     return if calculation.amounts.except("cash").values.any? { |owned, _| owned.nonzero? }
 
     cash = calculation.amounts.fetch("cash").first
-    cash * ZakatReview::Calculation::RATE if cash >= calculation.gold_threshold
+    cash * policy.rate if cash >= calculation.gold_threshold
   end
 
   def cash_summary
@@ -111,7 +110,8 @@ class ZakatReview::Report
       "balances" => rows.to_h { |row| [ row[:id], row[:balance]&.to_s ] },
       "cash_summary" => cash_summary.transform_values(&:to_s) }
     data["scoped"] = scoped? if review.expanded?
-    data["revision_version"] = INTERNATIONAL_REVISION_VERSION if canonical_international_revision?
+    version = Revision.international_version(review)
+    data["revision_version"] = version if version
     data
   end
 
@@ -122,7 +122,7 @@ class ZakatReview::Report
   def gold_due_grams
     return unless metal_lots && calculation&.due&.fetch("gold")&.positive?
 
-    metal_lots.rows.sum { |row| row[:metal] == "gold" && row[:status] == :mature ? row[:weight] : 0 } * ZakatReview::Calculation::RATE
+    metal_lots.rows.sum { |row| row[:metal] == "gold" && row[:status] == :mature ? row[:weight] : 0 } * policy.rate
   end
 
   def verified_subtotal?
@@ -153,46 +153,6 @@ class ZakatReview::Report
   end
 
   private
-    def revision_for(accounts)
-      # Equal closing balances can conceal a past dip.
-      history = Balance.where(account_id: accounts.map(&:id), date: (review.assessment_date - 355)..review.assessment_date)
-        .order(:account_id, :date, :currency).pluck(:account_id, :date, :currency, :end_balance, :end_cash_balance)
-      # Investment accounts contribute their cash history. Share prices cannot change that history.
-      investment_ids = accounts.select(&:investment?).map(&:id).to_set
-      history.map! do |account_id, date, currency, total, cash|
-        reviewed_holdings = review.expanded? && @answers.dig("accounts", account_id, "holdings_treatment") == "trade"
-        [ account_id, date, currency, investment_ids.include?(account_id) && !reviewed_holdings ? nil : total, cash ]
-      end
-      inputs = [ rows.map { |row| row.except(:name) }, history ]
-      inputs << [ hawl&.revision, canonical_answers ] unless legacy?
-      inputs << metal_lots.rows if metal_lots
-      inputs << historical_fx if review.local_pricing?
-      Digest::SHA256.hexdigest(inputs.to_json)
-    end
-
-    def canonical_answers
-      inputs = @answers.except("confirmed", "fifo_confirmed", "accounts", "historical_fx").sort
-      if review.local_pricing? || canonical_international_revision?
-        inputs = inputs.map { |key, value| [ key, canonical_value(value) ] }
-      end
-      accounts = @answers.fetch("accounts", {}).sort.map { |id, values| [ id, values.sort ] }
-      [ inputs, accounts ]
-    end
-
-    def canonical_international_revision?
-      # PostgreSQL can reorder keys in quote records when persisting them as JSONB.
-      review.international_pricing? &&
-        (review.new_record? || review.snapshot["revision_version"] == INTERNATIONAL_REVISION_VERSION)
-    end
-
-    def canonical_value(value)
-      case value
-      when Hash then value.sort.map { |key, entry| [ key, canonical_value(entry) ] }
-      when Array then value.map { |entry| canonical_value(entry) }
-      else value
-      end
-    end
-
     def legacy?
       review.legacy_calculation?
     end
@@ -207,7 +167,7 @@ class ZakatReview::Report
         accounts: accounts.select { |account| savings.key?(account.id) }, shares: savings.transform_values { |row| row[:share] / 100 },
         accessible_ids: @coverage&.accessible_ids || [])
       @hawl = history.analyze(evidence: evidence, gold_price: gold_price, other_value: @values["gold"].first + @values["trade"].first,
-        metal_lots: metal_lots, commercial: commercial_accounts, receipts: @coverage&.commercial_receipts || {}, reference_rates: @reference_rates)
+        metal_lots: metal_lots, commercial: commercial_accounts, receipts: @coverage&.commercial_receipts || {}, reference_rates: @reference_rates, policy: policy)
       history.sync_issues.each { |name| issue(:sync, name) }
       hawl.issues.each { |key| issue(:"hawl_#{key}") }
       hawl.rows.each do |id, data|
@@ -230,11 +190,11 @@ class ZakatReview::Report
       qualifies = calculation.pool >= calculation.gold_threshold
       rows.each do |row|
         row[:classification] ||= :eligible
-        row[:due] = row[:mature] * row[:rate] * ZakatReview::Calculation::RATE if qualifies && row[:mature] && row[:rate]
+        row[:due] = row[:mature] * row[:rate] * policy.rate if qualifies && row[:mature] && row[:rate]
       end
       metal_lots.rows.each do |row|
-        eligible = row[:metal] == "silver" ? calculation.silver_weight >= ZakatReview::Calculation::SILVER_NISAB : qualifies
-        row[:due] = row[:value] * ZakatReview::Calculation::RATE if eligible && row[:status] == :mature
+        eligible = row[:metal] == "silver" ? calculation.silver_weight >= policy.silver_nisab : qualifies
+        row[:due] = row[:value] * policy.rate if eligible && row[:status] == :mature
       end
     end
 

@@ -14,7 +14,8 @@ class ZakatReview::Hawl
 
   attr_reader :rows, :issues, :nisab_status, :fifo_used, :revision, :verified_since, :references, :transfer_review_entries
 
-  def initialize(date:, currency:, accounts:, events:, pairs:, rates:, evidence:, gold_price:, other_value:, metal_lots: nil)
+  def initialize(date:, currency:, accounts:, events:, pairs:, rates:, evidence:, gold_price:, other_value:, metal_lots: nil, policy: ZakatReview::Policy.current)
+    @policy = policy
     @date, @currency, @accounts = date, currency, accounts
     @rates, @evidence, @gold_price, @other_value = rates, evidence, gold_price, other_value
     @metal_lots = metal_lots
@@ -288,7 +289,7 @@ class ZakatReview::Hawl
 
     def nisab_on(day)
       historical_gold = day == @date ? ZERO : (@metal_lots&.gold_on(day) || ZERO)
-      threshold_grams = [ ZakatReview::Calculation::GOLD_NISAB - historical_gold, 0 ].max
+      threshold_grams = [ @policy.gold_nisab - historical_gold, 0 ].max
       return :above if threshold_grams.zero?
 
       pool = cash_pool(day)

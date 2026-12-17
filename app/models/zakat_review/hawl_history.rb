@@ -8,7 +8,7 @@ class ZakatReview::HawlHistory
     @accessible_ids = accessible_ids.to_set
   end
 
-  def analyze(evidence:, gold_price:, other_value:, metal_lots: nil, commercial: {}, receipts: {}, reference_rates: {})
+  def analyze(evidence:, gold_price:, other_value:, metal_lots: nil, commercial: {}, receipts: {}, reference_rates: {}, policy: ZakatReview::Policy.current)
     investment_ids = @accounts.select(&:investment?).map(&:id)
     ledger = Entry.where(account_id: @ids, entryable_type: %w[Transaction Valuation])
       .or(Entry.where(account_id: investment_ids, entryable_type: "Trade"))
@@ -68,7 +68,7 @@ class ZakatReview::HawlHistory
     rates = reference_rates.merge(exchange_rates(accounts, future_rates, metal_lots&.first_gold_date, evidence.local_pricing))
     ZakatReview::Hawl.new(date: @date, currency: @currency, accounts: accounts, events: events,
       pairs: pairs, rates: rates, evidence: evidence,
-      gold_price: gold_price, other_value: other_value, metal_lots: metal_lots)
+      gold_price: gold_price, other_value: other_value, metal_lots: metal_lots, policy: policy)
   end
 
   private

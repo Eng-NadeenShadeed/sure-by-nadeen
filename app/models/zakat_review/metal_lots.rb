@@ -18,7 +18,8 @@ class ZakatReview::MetalLots
 
   attr_reader :lots, :issues, :rows
 
-  def initialize(inputs:, date:, accounts:, opening_dates:)
+  def initialize(inputs:, date:, accounts:, opening_dates:, policy: ZakatReview::Policy.current)
+    @policy = policy
     @date, @accounts, @opening_dates = date, accounts.index_by(&:id), opening_dates
     @issues, @rows = [], []
     raise Invalid if inputs.size > MAX_LOTS
@@ -135,7 +136,7 @@ class ZakatReview::MetalLots
       balance = 0
       deltas.sort.each do |day, change|
         balance += change
-        if balance >= ZakatReview::Calculation::SILVER_NISAB
+        if balance >= @policy.silver_nisab
           since ||= day
         else
           since = nil

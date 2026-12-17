@@ -12,7 +12,7 @@
         <% end %>
       </dl>
       <% if report.calculation.silver_weight.positive? %>
-        <p class="text-sm text-secondary"><%= t("zakat.coverage.silver_nisab", grams: ZakatReview::Calculation::SILVER_NISAB) %></p>
+        <p class="text-sm text-secondary"><%= t("zakat.coverage.silver_nisab", grams: report.policy.silver_nisab) %></p>
       <% end %>
     <% end %>
     <ul class="divide-y divide-primary text-sm">

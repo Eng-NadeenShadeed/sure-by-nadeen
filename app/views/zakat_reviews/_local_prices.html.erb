@@ -1,4 +1,4 @@
-<%# locals: (quote:) %>
+<%# locals: (quote:, policy: ZakatReview::Policy.current) %>
 <div class="min-w-0 space-y-3 rounded-lg border border-info/20 bg-info/10 p-4">
   <h2 class="font-medium text-primary"><%= t("zakat.local_prices.title", market: zakat_market_name(quote.fetch("market"))) %></h2>
   <dl class="grid gap-3 sm:grid-cols-2">
@@ -28,7 +28,7 @@
       </div>
     <% end %>
   </dl>
-  <% if (nisab = ZakatReview::MetalQuote.gold_nisab(quote)) %>
+  <% if (nisab = ZakatReview::MetalQuote.gold_nisab(quote, policy: policy)) %>
     <p class="text-sm"><%= t("zakat.metrics.nisab") %> · <bdi class="tabular-nums privacy-sensitive"><%= zakat_money(nisab, quote.fetch("currency")) %></bdi></p>
   <% end %>
 </div>

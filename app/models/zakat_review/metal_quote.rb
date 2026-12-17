@@ -4,7 +4,6 @@ class ZakatReview::MetalQuote
   FEED_URL = "#{SOURCE_URL}/spot-prices.json"
   GRAMS_PER_OUNCE = BigDecimal("31.1034768")
   MAX_QUOTE_AGE = 24.hours
-  FX_LOOKBACK = ExchangeRate::Provided::NEAREST_RATE_LOOKBACK_DAYS
   SYMBOLS = { "gold" => "XAU", "silver" => "XAG" }.freeze
   INTERNATIONAL = "international"
   PROVIDERS = { "JO" => :Jordan }.freeze
@@ -50,7 +49,7 @@ class ZakatReview::MetalQuote
       feed = stored_benchmark(date) || cached_feed(date)
       return unless feed && Observation.fresh_timestamp?(Time.iso8601(feed.fetch("quoted_at")))
 
-      rate, fx_date, fx_source = currency_rate("USD", currency, date)
+      rate, fx_date, fx_source = Exchange.rate(from: "USD", to: currency, date: date)
       return unless rate
 
       prices = feed.fetch("bids").transform_values do |bid|
@@ -196,9 +195,9 @@ class ZakatReview::MetalQuote
       ISO3166::Country.new(market)&.currency_code if valid_market?(market)
     end
 
-    def gold_nisab(quote)
+    def gold_nisab(quote, policy: ZakatReview::Policy.current)
       price = quote.dig("prices", "gold")
-      BigDecimal(price) * ZakatReview::Calculation::GOLD_NISAB if price
+      BigDecimal(price) * policy.gold_nisab if price
     end
 
     private
@@ -324,8 +323,7 @@ class ZakatReview::MetalQuote
       def convert(row, currency, date, rates)
         original = row.fetch("currency")
         rate, fx_date, fx_source = rates.fetch(original) do
-          rates[original] = currency_rate(original, currency, date) ||
-            (jordan_reference_rate(original, currency, date) if row["type"] == "international")
+          rates[original] = Exchange.rate(from: original, to: currency, date: date, allow_jordan_reference: row["type"] == "international")
         end
         return unless rate && ExchangeRate.valid_rate?(rate)
 
@@ -382,30 +380,6 @@ class ZakatReview::MetalQuote
         { "quoted_at" => quoted_at.utc.iso8601, "bids" => bids }
       rescue Faraday::Error, JSON::ParserError, ArgumentError
         nil
-      end
-
-      def currency_rate(from, currency, date)
-        return [ BigDecimal("1") ] if from == currency
-
-        dates = (date - FX_LOOKBACK)..date
-        stored = ExchangeRate.find_stored_rate(from: from, to: currency, date: date)
-        if stored && dates.cover?(stored.date) && ExchangeRate.valid_rate?(stored.rate)
-          return [ BigDecimal(stored.rate.to_s), stored.date, "Sure" ]
-        end
-
-        response = Provider::Frankfurter.new(timeout: 3, max_retries: 0)
-          .fetch_exchange_rate(from: from, to: currency, date: date)
-        fx = response.data if response.success?
-        return unless fx && fx.date && dates.cover?(fx.date) && ExchangeRate.valid_rate?(fx.rate)
-
-        [ BigDecimal(fx.rate.to_s), fx.date, "Frankfurter" ]
-      end
-
-      def jordan_reference_rate(from, currency, date)
-        return unless from == "USD" && currency == "JOD" && date >= Date.new(1995, 10, 1)
-
-        # Central Bank of Jordan published middle rate for the USD peg.
-        [ BigDecimal("0.709"), date, "Central Bank of Jordan" ]
       end
   end
 end
