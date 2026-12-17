@@ -166,7 +166,7 @@ end %>
       <% unless intro_mode %>
         <div class="hidden lg:flex gap-2 items-center justify-between mb-6 sticky top-0 z-10 -mx-3 lg:-mx-10 px-3 lg:px-10 py-4 bg-surface border-b border-tertiary">
           <div class="flex items-center gap-2">
-            <%= icon("panel-left", as_button: true, aria: { label: t(".toggle_accounts_sidebar") }, data: { action: "app-layout#toggleLeftSidebar" }) %>
+            <%= icon("panel-left", as_button: true, aria: { label: t("layouts.application.toggle_accounts_sidebar") }, data: { action: "app-layout#toggleLeftSidebar" }) %>
 
             <% if content_for?(:breadcrumbs) %>
               <%= yield :breadcrumbs %>
@@ -190,7 +190,7 @@ end %>
             </button>
 
             <% if assistant_enabled %>
-              <%= icon("panel-right", as_button: true, aria: { label: t(".toggle_assistant_sidebar") }, data: { action: "app-layout#toggleRightSidebar" }) %>
+              <%= icon("panel-right", as_button: true, aria: { label: t("layouts.application.toggle_assistant_sidebar") }, data: { action: "app-layout#toggleRightSidebar" }) %>
             <% end %>
           </div>
         </div>
