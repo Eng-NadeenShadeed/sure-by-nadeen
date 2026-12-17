@@ -65,7 +65,8 @@
                 <% elsif step != "review" %>
                   <%= render DS::Button.new(text: t("zakat.journey.check"), variant: :ghost, size: :sm,
                     data: { action: "zakat-wizard#jump", step: step,
-                      open_manual_price: (true if step == "date" && !key.in?(%i[date quote_market])) }) %>
+                      open_manual_price: (true if step == "date" && !key.in?(%i[date quote_market])),
+                      manual_price_field: { gold_quote: "gold_price", quote_source_missing: "quote_source" }[key] }) %>
                 <% end %>
               </li>
             <% end %>

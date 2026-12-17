@@ -159,6 +159,25 @@ class ZakatReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
   end
 
+  test "suggests savings only for an unshared savings account with a balance on the assessment date" do
+    @account.accountable.update!(subtype: "savings")
+    shared = @user.family.accounts.create!(name: "Shared savings", owner: @user, currency: "USD", balance: 600,
+      accountable: Depository.new(subtype: "savings"), status: "active")
+    shared.account_shares.create!(user: users(:family_member), permission: "read_only")
+    shared.balances.create!(date: @date, currency: "USD", balance: 600, start_cash_balance: 600)
+    stale = @user.family.accounts.create!(name: "Prior-day savings", owner: @user, currency: "USD", balance: 500,
+      accountable: Depository.new(subtype: "savings"), status: "active")
+    stale.balances.create!(date: @date - 1, currency: "USD", balance: 500, start_cash_balance: 500)
+
+    get asset_choices_zakat_reviews_path, params: { date: @date.iso8601 }
+
+    assert_response :success
+    assert_select "input[data-suggest-savings=true]", count: 1
+    assert_select "input[data-choice=?][data-suggest-savings=true]", "account-#{@account.id}"
+    assert_select "input[data-choice=?]:not([data-suggest-savings])", "account-#{shared.id}"
+    assert_select "input[data-choice=?]:not([data-suggest-savings])", "account-#{stale.id}"
+  end
+
   test "preserves the hawl of cash transferred into a trading account" do
     brokerage, closing = include_brokerage
     @balance.update!(start_cash_balance: 8000, balance: 8000)

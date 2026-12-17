@@ -10,7 +10,7 @@ class ZakatReviewsTest < ApplicationSystemTestCase
     date = Date.new(2024, 6, 1)
     opening = Date.new(2023, 5, 1)
     account = user.family.accounts.create!(name: "Hawl savings", owner: user, currency: "USD", balance: 15_000,
-      accountable: Depository.new, status: "active")
+      accountable: Depository.new(subtype: "savings"), status: "active")
     account.entries.create!(date: opening, name: "Opening cash", amount: 0, currency: "USD", entryable: Valuation.new(kind: "opening_anchor"))
     account.entries.create!(date: opening + 1, name: "Old savings", amount: -12_000, currency: "USD", entryable: Transaction.new)
     account.entries.create!(date: date - 2, name: "Gift", amount: -3_000, currency: "USD", entryable: Transaction.new)
@@ -19,7 +19,7 @@ class ZakatReviewsTest < ApplicationSystemTestCase
       accountable: Depository.new, status: "active")
     later.balances.create!(date: date + 1, currency: "USD", balance: 7_000, start_cash_balance: 7_000)
     other = user.family.accounts.create!(name: "Other savings", owner: user, currency: "USD", balance: 90_000,
-      accountable: Depository.new, status: "active")
+      accountable: Depository.new(subtype: "savings"), status: "active")
     other.balances.create!(date: date, currency: "USD", balance: 90_000, start_cash_balance: 90_000)
     ZakatReview::MetalQuote.stubs(:international_history).returns({})
     ExchangeRate.create!(from_currency: "XAU", to_currency: "USD", date: date, rate: "3110.34768")
@@ -48,12 +48,15 @@ class ZakatReviewsTest < ApplicationSystemTestCase
       assert_text "Other savings"
       find("label", text: /Hawl savings.*15,000 USD/m).click
     end
-    click_button I18n.t("zakat.journey.next", locale: :en)
+    assert_button I18n.t("zakat.journey.assets.accept_savings", locale: :en)
+    click_button I18n.t("zakat.journey.assets.edit_savings", locale: :en)
     within "section[data-step='account-#{account.id}']" do
-      find("button[aria-haspopup=listbox]").click
-      find("[role=option][data-value=cash]").click
+      assert_empty find("input[data-zakat-kind]", visible: :all).value
     end
-    click_button I18n.t("zakat.journey.next", locale: :en)
+    click_button I18n.t("zakat.journey.back", locale: :en)
+    click_button I18n.t("zakat.journey.assets.accept_savings", locale: :en)
+    assert_selector "section[data-step=review] [data-recap-detail]", text: /Savings.*100%/i
+    assert_no_selector "section[data-step='account-#{account.id}']"
     assert_selector "details[data-zakat-wizard-target=cashEvidence]"
     assert_no_button I18n.t("zakat.journey.evidence.title", locale: :en)
     click_button I18n.t("zakat.journey.review.analyze", locale: :en)
@@ -63,7 +66,14 @@ class ZakatReviewsTest < ApplicationSystemTestCase
 
     find("[data-zakat-wizard-target=analysis] button[data-open-manual-price=true]", match: :first).click
     assert_selector "details[data-zakat-quotes-target=manual][open]"
+    assert_selector "#review_gold_price:focus"
     fill_in "review_gold_price", with: "100"
+    click_button I18n.t("zakat.journey.next", locale: :en)
+    click_button I18n.t("zakat.journey.review.analyze", locale: :en)
+    within find("li", text: I18n.t("zakat.issues.quote_source_missing", locale: :en)) do
+      click_button I18n.t("zakat.journey.check", locale: :en)
+    end
+    assert_selector "#review_quote_source:focus"
     fill_in "review_quote_source", with: "Dealer quote on June 1"
     find("label[for=review_quote_confirmed]", text: I18n.t("zakat.local_prices.quote_confirmed", locale: :en)).click
     click_button I18n.t("zakat.journey.next", locale: :en)
@@ -104,6 +114,8 @@ class ZakatReviewsTest < ApplicationSystemTestCase
     assert_selector "h2", text: I18n.t("zakat.coverage.subtotal", locale: :en), wait: 45
     review = ZakatReview.find_by!(user: user)
     assert_equal 300, review.snapshot.fetch("total").to_d
+    assert_equal "cash", review.answers.dig("accounts", account.id, "kind")
+    assert_equal "100", review.answers.dig("accounts", account.id, "share")
     Zakat::RefreshJob.perform_now(user)
     visit zakat_review_path(review)
     assert_selector "[data-zakat-refresh-status] time"
@@ -131,10 +143,20 @@ class ZakatReviewsTest < ApplicationSystemTestCase
       assert_text "Hawl savings"
       assert_no_text "Later savings"
       assert evaluate_script("document.querySelector('[data-zakat-records-date]').scrollWidth <= document.querySelector('[data-zakat-records-date]').clientWidth")
+      find("label", text: /Hawl savings/).click
+      find("label", text: /Other savings/).click
     end
+    assert_text I18n.t("zakat.journey.assets.savings_suggestion", locale: :ar)
+    click_button I18n.t("zakat.journey.assets.accept_savings", locale: :ar)
+    assert_selector "html[dir=rtl] #zakat-review-heading:focus"
+    assert_no_selector "section[data-step='account-#{other.id}']"
+    click_button I18n.t("zakat.journey.back", locale: :ar)
     within "section[data-step=assets]" do
+      find("label", text: /Other savings/).click
+      find("label", text: /Hawl savings/).click
       find("label", text: I18n.t("zakat.metals", locale: :ar)).click
     end
+    assert_no_button I18n.t("zakat.journey.assets.accept_savings", locale: :ar)
     click_button I18n.t("zakat.journey.next", locale: :ar)
     assert_selector "section[data-step='account-#{account.id}']"
     click_button I18n.t("zakat.journey.next", locale: :ar)

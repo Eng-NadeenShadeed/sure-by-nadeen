@@ -139,7 +139,7 @@ class ZakatReviewsController < ApplicationController
     end
 
     def load_accounts
-      @accounts = Current.user.accessible_accounts.historical.alphabetically.to_a
+      @accounts = Current.user.accessible_accounts.historical.alphabetically.includes(:accountable).to_a
     end
 
     def reuse_evidence(prior, same_date:)

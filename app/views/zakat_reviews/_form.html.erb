@@ -51,6 +51,16 @@
             <% end %>
           </div>
         </div>
+        <%= render DS::Card.new(class: "gap-2", hidden: true, data: { zakat_wizard_target: "savingsSuggestion" }) do %>
+          <p id="zakat-savings-suggestion" class="text-sm text-primary"><%= t("zakat.journey.assets.savings_suggestion") %></p>
+          <div class="flex flex-wrap gap-2">
+            <%= render DS::Button.new(text: t("zakat.journey.assets.accept_savings"), variant: :primary,
+              aria: { describedby: "zakat-savings-suggestion" },
+              data: { action: "zakat-wizard#acceptSavings" }) %>
+            <%= render DS::Button.new(text: t("zakat.journey.assets.edit_savings"), variant: :ghost,
+              data: { action: "zakat-wizard#next" }) %>
+          </div>
+        <% end %>
         <%= render DS::Disclosure.new(variant: :inline) do |disclosure| %>
           <% disclosure.with_summary_content do %>
             <span class="text-sm text-secondary underline underline-offset-4"><%= t("zakat.workspace.asset_help") %></span>

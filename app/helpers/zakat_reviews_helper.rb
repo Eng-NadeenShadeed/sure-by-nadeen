@@ -5,6 +5,17 @@ module ZakatReviewsHelper
     input["kind"].in?(%w[cash rent]) && (hawl&.rows&.key?(account.id) || input.values_at(*ZAKAT_HISTORY_FIELDS).any?(&:present?))
   end
 
+  def zakat_savings_suggestion_ids(assets, assessment_date)
+    candidates = assets.filter_map do |asset|
+      account = asset.account
+      if asset.date == assessment_date && account.owner_id == Current.user.id && account.depository? && account.subtype == "savings"
+        account.id
+      end
+    end
+
+    (candidates - AccountShare.where(account_id: candidates).distinct.pluck(:account_id)).to_set
+  end
+
   def zakat_history_movements(entries)
     entries.to_h do |entry|
       [ entry.id, { label: [ entry.name, l(entry.date, format: :short), zakat_money(entry.amount.abs, entry.currency) ].join(" · "), date: entry.date.iso8601 } ]

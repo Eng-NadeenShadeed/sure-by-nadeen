@@ -5,6 +5,7 @@ export default class extends Controller {
     "step",
     "choices",
     "assetChoices",
+    "savingsSuggestion",
     "choice",
     "date",
     "market",
@@ -79,6 +80,40 @@ export default class extends Controller {
         );
       })
     );
+  }
+
+  get suggestedSavingsStep() {
+    const selected = this.choiceTargets.filter((choice) => choice.checked);
+    if (selected.length !== 1 || selected[0].dataset.suggestSavings !== "true")
+      return null;
+
+    const key = selected[0].dataset.choice;
+    const step = this.stepsByKey.get(key);
+    const kind = step.querySelector("[data-zakat-kind]");
+    const share = step.querySelector('input[name$="[share]"]');
+    const changed = step.querySelector(
+      'input[type="checkbox"][name$="[ownership_changed]"]',
+    );
+    const alreadyAccepted =
+      this.acceptedSavingsKey === key && kind.value === "cash";
+    const canUseSuggestion =
+      share.valueAsNumber === 100 &&
+      !changed.checked &&
+      (!kind.value || alreadyAccepted);
+    return canUseSuggestion ? step : null;
+  }
+
+  acceptSavings() {
+    if (this.currentKey !== "assets") return;
+    const step = this.suggestedSavingsStep;
+    if (!step) return;
+
+    if (!step.querySelector("[data-zakat-kind]").value)
+      step.querySelector('[role="option"][data-value="cash"]').click();
+    if (!this.validate(step.dataset.step)) return;
+
+    this.acceptedSavingsKey = step.dataset.step;
+    this.show("review", { focus: true, direction: 1 });
   }
 
   get steps() {
@@ -173,6 +208,15 @@ export default class extends Controller {
       return;
     }
 
+    if (
+      this.currentKey === "review" &&
+      this.acceptedSavingsKey &&
+      this.suggestedSavingsStep?.dataset.step === this.acceptedSavingsKey
+    ) {
+      this.show("assets", { focus: true, direction: -1 });
+      return;
+    }
+
     const steps = this.steps;
     const index = steps.indexOf(this.stepsByKey.get(this.currentKey));
     if (steps[index - 1])
@@ -184,12 +228,18 @@ export default class extends Controller {
     if (!this.stepsByKey.has(key) || key === this.currentKey) return;
 
     this.returnToReview = key !== "assets";
-    if (
-      currentTarget.dataset.openManualPrice === "true" &&
-      this.cashAccountsOnly
-    )
-      this.manualPricesTarget.open = true;
-    this.show(key, { focus: true, direction: -1 });
+    const openManualPrice =
+      currentTarget.dataset.openManualPrice === "true" && this.cashAccountsOnly;
+    const fieldName = currentTarget.dataset.manualPriceField;
+    const field =
+      openManualPrice && fieldName
+        ? this.manualPricesTarget.querySelector(
+            `[name="review[${fieldName}]"]:enabled`,
+          )
+        : null;
+    if (openManualPrice) this.manualPricesTarget.open = true;
+    this.show(key, { focus: !field, direction: -1 });
+    field?.focus();
   }
 
   answerChanged({ target }) {
@@ -211,8 +261,10 @@ export default class extends Controller {
       this.dirty = true;
       this.attestationTarget.checked = false;
     }
-    if (target.dataset.choice || target.hasAttribute("data-zakat-kind"))
+    if (target.dataset.choice || target.hasAttribute("data-zakat-kind")) {
       this.updateFields();
+      this.updateSavingsSuggestion();
+    }
     if (target === this.dateTarget) this.updateEvidenceDates();
     this.updateReview();
   }
@@ -250,7 +302,7 @@ export default class extends Controller {
     for (const candidate of this.stepTargets)
       candidate.hidden = candidate !== step;
     this.errorTarget.hidden = true;
-    this.nextTarget.hidden = key === "review";
+    this.updateSavingsSuggestion();
     this.reviewActionsTarget.hidden = key !== "review";
     this.backTarget.hidden = key === "date" && !this.returnToReview;
     if (key === "review") this.renderRecap();
@@ -265,6 +317,13 @@ export default class extends Controller {
         this.progressTarget.parentElement.scrollIntoView({ block: "start" });
       });
     }
+  }
+
+  updateSavingsSuggestion() {
+    const showSuggestion =
+      this.currentKey === "assets" && Boolean(this.suggestedSavingsStep);
+    this.savingsSuggestionTarget.hidden = !showSuggestion;
+    this.nextTarget.hidden = this.currentKey === "review" || showSuggestion;
   }
 
   updateProgress() {

@@ -18,6 +18,19 @@
 - **Decision.** The list and report display a localized status and check date when a background check has completed. Opening the report continues to show the live comparison and the existing confirmation flow for changes.
 - **Trade-off.** The short status reflects the most recent completed background check. Users can open a report for its detailed evidence and the provisional revision.
 
+## Trace one review through Sure
+
+| User action | Code and data |
+| --- | --- |
+| Opens the form and chooses a date and assets | [Rails routes](../config/routes.rb#L493) direct requests to `ZakatReviewsController`. [The form](../app/views/zakat_reviews/_form.html.erb) renders the steps, [Stimulus](../app/javascript/controllers/zakat_wizard_controller.js) handles navigation, and a [Turbo frame](../app/views/zakat_reviews/_journey_prices.html.erb) loads prices. [DatedAssets](../app/models/zakat_review/dated_assets.rb) reads Sure's balances and valuations for the choices. |
+| Analyzes the review | [Submission](../app/models/zakat_review/submission.rb) resolves the price and builds a [Report](../app/models/zakat_review/report.rb). The report checks account access and uses dated balances, exchange rates and the selected evidence. [HawlHistory](../app/models/zakat_review/hawl_history.rb) prepares the ledger history for [Hawl](../app/models/zakat_review/hawl.rb). [Calculation](../app/models/zakat_review/calculation.rb) computes the estimated amount from the assessed values. |
+| Confirms or later reopens an estimate | The [review row](../db/schema.rb#L3185) keeps the owner's inputs and confirmed snapshot as JSONB alongside the date, currency and method version. [Submission](../app/models/zakat_review/submission.rb#L23) checks that the calculation being saved is the one the user reviewed. [RefreshJob](../app/jobs/zakat/refresh_job.rb#L60) updates check metadata, and [ZakatReview](../app/models/zakat_review.rb#L113) rechecks access to the underlying accounts. |
+| Needs a metal price | The [schedule](../config/schedule.yml#L113) queues a Sidekiq job that stores dated source observations in [PostgreSQL](../db/schema.rb#L3175). [MetalQuote](../app/models/zakat_review/metal_quote.rb#L18) reads stored prices first. A stored quote can still need a live currency conversion when a dated rate is missing. |
+
+In a cash-only review, the gold price and missing source actions open the existing manual-price disclosure and focus the relevant input. A general date edit still takes the user to the date step heading.
+
+For a first review, select one unshared account recorded as savings with a balance on the assessment date. The asset picker offers cash treatment and asks whether the existing 100% ownership default held throughout the period. Accepting those details goes straight to the review. Editing opens the account step. The browser uses the same form fields and Rails validation on either path, and the review still requires its own confirmation before saving.
+
 ## Follow-up verification
 
 | Item | Verdict | Evidence and outcome |
